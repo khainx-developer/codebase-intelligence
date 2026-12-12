@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\CodebaseIntelligence.Application\CodebaseIntelligence.Application.csproj" />
+    <ProjectReference Include="..\CodebaseIntelligence.Infrastructure\CodebaseIntelligence.Infrastructure.csproj" />
+    <ProjectReference Include="..\CodebaseIntelligence.Mcp\CodebaseIntelligence.Mcp.csproj" />
+    <ProjectReference Include="..\CodebaseIntelligence.Retrieval\CodebaseIntelligence.Retrieval.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
+  </ItemGroup>
+
+</Project>
+

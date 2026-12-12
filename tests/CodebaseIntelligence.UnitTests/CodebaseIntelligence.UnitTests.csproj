@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CodebaseIntelligence.Domain\CodebaseIntelligence.Domain.csproj" />
+    <ProjectReference Include="..\..\src\CodebaseIntelligence.Application\CodebaseIntelligence.Application.csproj" />
+    <ProjectReference Include="..\..\src\CodebaseIntelligence.Knowledge\CodebaseIntelligence.Knowledge.csproj" />
+    <ProjectReference Include="..\..\src\CodebaseIntelligence.Retrieval\CodebaseIntelligence.Retrieval.csproj" />
+    <ProjectReference Include="..\..\src\CodebaseIntelligence.Analysis.Abstractions\CodebaseIntelligence.Analysis.Abstractions.csproj" />
+    <ProjectReference Include="..\..\src\CodebaseIntelligence.Analysis.DotNet\CodebaseIntelligence.Analysis.DotNet.csproj" />
+    <ProjectReference Include="..\..\src\CodebaseIntelligence.Infrastructure\CodebaseIntelligence.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>
+
+
+
+

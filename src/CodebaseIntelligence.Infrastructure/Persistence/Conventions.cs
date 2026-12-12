@@ -1,0 +1,39 @@
+using CodebaseIntelligence.Domain.Common;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+
+namespace CodebaseIntelligence.Infrastructure.Persistence;
+
+// Explicit converters (not generic): EF compiles them into expression trees, which can't call static abstract members.
+internal sealed class WorkspaceIdConverter() : ValueConverter<WorkspaceId, Guid>(v => v.Value, v => new WorkspaceId(v));
+internal sealed class RepositoryIdConverter() : ValueConverter<RepositoryId, Guid>(v => v.Value, v => new RepositoryId(v));
+internal sealed class KnowledgeVersionIdConverter() : ValueConverter<KnowledgeVersionId, Guid>(v => v.Value, v => new KnowledgeVersionId(v));
+internal sealed class IngestionJobIdConverter() : ValueConverter<IngestionJobId, Guid>(v => v.Value, v => new IngestionJobId(v));
+internal sealed class FileIdConverter() : ValueConverter<FileId, Guid>(v => v.Value, v => new FileId(v));
+internal sealed class SymbolIdConverter() : ValueConverter<SymbolId, Guid>(v => v.Value, v => new SymbolId(v));
+internal sealed class RelationshipIdConverter() : ValueConverter<RelationshipId, Guid>(v => v.Value, v => new RelationshipId(v));
+
+internal static class ConventionExtensions
+{
+    public static void ConfigureKnowledgeConventions(this ModelConfigurationBuilder b)
+    {
+        b.Properties<WorkspaceId>().HaveConversion<WorkspaceIdConverter>();
+        b.Properties<RepositoryId>().HaveConversion<RepositoryIdConverter>();
+        b.Properties<KnowledgeVersionId>().HaveConversion<KnowledgeVersionIdConverter>();
+        b.Properties<IngestionJobId>().HaveConversion<IngestionJobIdConverter>();
+        b.Properties<FileId>().HaveConversion<FileIdConverter>();
+        b.Properties<SymbolId>().HaveConversion<SymbolIdConverter>();
+        b.Properties<RelationshipId>().HaveConversion<RelationshipIdConverter>();
+
+        // Enums are stored as text so rows stay readable and enum reordering can't corrupt data.
+        b.Properties<EntityKind>().HaveConversion<string>().HaveMaxLength(32);
+        b.Properties<SourceLanguage>().HaveConversion<string>().HaveMaxLength(32);
+        b.Properties<SymbolKind>().HaveConversion<string>().HaveMaxLength(32);
+        b.Properties<RelationshipType>().HaveConversion<string>().HaveMaxLength(32);
+        b.Properties<Origin>().HaveConversion<string>().HaveMaxLength(32);
+        b.Properties<Confidence>().HaveConversion<string>().HaveMaxLength(32);
+        b.Properties<KnowledgeVersionStatus>().HaveConversion<string>().HaveMaxLength(32);
+        b.Properties<IngestionJobType>().HaveConversion<string>().HaveMaxLength(32);
+        b.Properties<IngestionJobStatus>().HaveConversion<string>().HaveMaxLength(32);
+    }
+}

@@ -1,0 +1,158 @@
+using CodebaseIntelligence.Domain.Common;
+using CodebaseIntelligence.Domain.Knowledge;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace CodebaseIntelligence.Infrastructure.Persistence.Configurations;
+
+internal sealed class WorkspaceConfiguration : IEntityTypeConfiguration<Workspace>
+{
+    public void Configure(EntityTypeBuilder<Workspace> b)
+    {
+        b.ToTable("workspaces");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Name).IsRequired().HasMaxLength(200);
+        b.HasIndex(x => x.Name).IsUnique();
+    }
+}
+
+internal sealed class RepositoryConfiguration : IEntityTypeConfiguration<Repository>
+{
+    public void Configure(EntityTypeBuilder<Repository> b)
+    {
+        b.ToTable("repositories");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Name).IsRequired().HasMaxLength(200);
+        b.Property(x => x.Location).IsRequired();
+        b.Property(x => x.DefaultBranch).IsRequired().HasMaxLength(200);
+        b.Property(x => x.LastIndexedCommit).HasMaxLength(64);
+        b.HasOne<Workspace>().WithMany().HasForeignKey(x => x.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.WorkspaceId, x.Name }).IsUnique();
+    }
+}
+
+internal sealed class KnowledgeVersionConfiguration : IEntityTypeConfiguration<KnowledgeVersion>
+{
+    public void Configure(EntityTypeBuilder<KnowledgeVersion> b)
+    {
+        b.ToTable("knowledge_versions");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.CommitSha).IsRequired().HasMaxLength(64);
+        b.HasOne<Repository>().WithMany().HasForeignKey(x => x.RepositoryId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.RepositoryId, x.Number }).IsUnique();
+        b.HasIndex(x => new { x.WorkspaceId, x.RepositoryId, x.Status });
+    }
+}
+
+internal sealed class SourceFileConfiguration : IEntityTypeConfiguration<SourceFile>
+{
+    public void Configure(EntityTypeBuilder<SourceFile> b)
+    {
+        b.ToTable("files");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Path).IsRequired();
+        b.Property(x => x.ContentHash).IsRequired().HasMaxLength(64);
+        b.Property(x => x.CommitSha).IsRequired().HasMaxLength(64);
+        b.HasOne<Repository>().WithMany().HasForeignKey(x => x.RepositoryId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.RepositoryId, x.Path }).IsUnique();
+        b.HasIndex(x => new { x.WorkspaceId, x.RepositoryId, x.ValidToVersion });
+
+        // 'simple' config: paths and identifiers must not be stemmed or stop-worded.
+        b.Property<NpgsqlTypes.NpgsqlTsVector>("SearchVector")
+            .HasComputedColumnSql($"to_tsvector('simple', {SearchText.Tokens("\"Path\"")})", stored: true);
+        b.HasIndex("SearchVector").HasMethod("GIN");
+    }
+}
+
+internal sealed class SymbolConfiguration : IEntityTypeConfiguration<Symbol>
+{
+    public void Configure(EntityTypeBuilder<Symbol> b)
+    {
+        b.ToTable("symbols");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Key).IsRequired();
+        b.Property(x => x.Name).IsRequired();
+        b.Property(x => x.QualifiedName).IsRequired();
+        b.Property(x => x.Accessibility).HasMaxLength(32);
+        b.Property(x => x.ExtractionMethod).IsRequired().HasMaxLength(64);
+        b.Property(x => x.AnalyzerVersion).IsRequired().HasMaxLength(64);
+        b.ComplexProperty(x => x.Evidence, e =>
+        {
+            e.Property(p => p.CommitSha).IsRequired().HasMaxLength(64);
+        });
+        b.HasOne<Repository>().WithMany().HasForeignKey(x => x.RepositoryId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<SourceFile>().WithMany().HasForeignKey(x => x.FileId).OnDelete(DeleteBehavior.Cascade);
+
+        b.HasIndex(x => new { x.WorkspaceId, x.RepositoryId, x.QualifiedName });
+        b.HasIndex(x => new { x.WorkspaceId, x.Name });
+        b.HasIndex(x => x.FileId);
+        b.HasIndex(x => x.ParentId);
+
+        b.Property<NpgsqlTypes.NpgsqlTsVector>("SearchVector")
+            .HasComputedColumnSql($"to_tsvector('simple', {SearchText.Tokens("\"Name\"")} || ' ' || {SearchText.Tokens("\"QualifiedName\"")})", stored: true);
+        b.HasIndex("SearchVector").HasMethod("GIN");
+    }
+}
+
+internal sealed class RelationshipConfiguration : IEntityTypeConfiguration<Relationship>
+{
+    public void Configure(EntityTypeBuilder<Relationship> b)
+    {
+        b.ToTable("relationships");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.ExtractionMethod).IsRequired().HasMaxLength(64);
+        b.Property(x => x.AnalyzerVersion).IsRequired().HasMaxLength(64);
+        b.ComplexProperty(x => x.Evidence, e =>
+        {
+            e.Property(p => p.CommitSha).IsRequired().HasMaxLength(64);
+        });
+
+        // Source/target are polymorphic (EntityKind + id), so there is intentionally no FK on them.
+        b.HasOne<Repository>().WithMany().HasForeignKey(x => x.RepositoryId).OnDelete(DeleteBehavior.Cascade);
+
+        b.ToTable(t => t.HasCheckConstraint(
+            "ck_relationships_target",
+            "(\"TargetId\" IS NOT NULL AND \"TargetKind\" IS NOT NULL) <> (\"TargetExternalKey\" IS NOT NULL)"));
+
+        b.HasIndex(x => new { x.WorkspaceId, x.SourceId, x.Type });
+        b.HasIndex(x => new { x.WorkspaceId, x.TargetId, x.Type });
+        b.HasIndex(x => new { x.WorkspaceId, x.TargetExternalKey });
+        b.HasIndex(x => new { x.WorkspaceId, x.RepositoryId });
+    }
+}
+
+internal sealed class IngestionJobConfiguration : IEntityTypeConfiguration<IngestionJob>
+{
+    public void Configure(EntityTypeBuilder<IngestionJob> b)
+    {
+        b.ToTable("ingestion_jobs");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Type).HasConversion<string>().HasMaxLength(32);
+        b.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
+        b.Property(x => x.TargetCommitSha).IsRequired().HasMaxLength(64);
+        b.Property(x => x.BaseCommitSha).HasMaxLength(64);
+        b.HasOne<Repository>().WithMany().HasForeignKey(x => x.RepositoryId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.WorkspaceId, x.RepositoryId, x.Status });
+    }
+}
+
+
+/// <summary>
+/// SQL for tokenizing identifiers and paths. Postgres' default parser keeps "A.B" and "src/x/Y.cs" as single tokens,
+/// so we emit (1) the pieces split on punctuation and (2) the pieces further split on camelCase boundaries.
+/// Only immutable functions are used because the result feeds a stored generated column.
+/// </summary>
+internal static class SearchText
+{
+    public static string Tokens(string column) =>
+        $"""
+        regexp_replace(coalesce({column}, ''), '[^A-Za-z0-9]+', ' ', 'g') || ' ' || regexp_replace(regexp_replace(coalesce({column}, ''), '([a-z0-9])([A-Z])', '\1 \2', 'g'), '[^A-Za-z0-9]+', ' ', 'g')
+        """;
+}

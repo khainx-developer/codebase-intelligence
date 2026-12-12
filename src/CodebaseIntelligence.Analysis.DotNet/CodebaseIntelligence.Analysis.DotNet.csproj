@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\CodebaseIntelligence.Analysis.Abstractions\CodebaseIntelligence.Analysis.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>
+

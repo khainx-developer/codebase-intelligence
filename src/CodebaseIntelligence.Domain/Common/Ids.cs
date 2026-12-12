@@ -1,0 +1,59 @@
+namespace CodebaseIntelligence.Domain.Common;
+
+public readonly record struct WorkspaceId(Guid Value)
+{
+    public static WorkspaceId New() => new(Guid.CreateVersion7());
+    public override string ToString() => Value.ToString();
+}
+
+public readonly record struct RepositoryId(Guid Value)
+{
+    public static RepositoryId New() => new(Guid.CreateVersion7());
+    public override string ToString() => Value.ToString();
+}
+
+public readonly record struct KnowledgeVersionId(Guid Value)
+{
+    public static KnowledgeVersionId New() => new(Guid.CreateVersion7());
+    public override string ToString() => Value.ToString();
+}
+
+public readonly record struct IngestionJobId(Guid Value)
+{
+    public static IngestionJobId New() => new(Guid.CreateVersion7());
+    public override string ToString() => Value.ToString();
+}
+
+/// <summary>Deterministic: derived from repository + normalized path.</summary>
+public readonly record struct FileId(Guid Value)
+{
+    public static FileId For(RepositoryId repository, string path) =>
+        new(DeterministicId.From("file", repository.ToString(), DeterministicId.NormalizePath(path)));
+
+    public override string ToString() => Value.ToString();
+}
+
+/// <summary>Deterministic: derived from repository + symbol key (see ADR 0004).</summary>
+public readonly record struct SymbolId(Guid Value)
+{
+    public static SymbolId For(RepositoryId repository, string symbolKey) =>
+        new(DeterministicId.From("symbol", repository.ToString(), symbolKey));
+
+    public override string ToString() => Value.ToString();
+}
+
+/// <summary>Deterministic: derived from source, relationship type and target.</summary>
+public readonly record struct RelationshipId(Guid Value)
+{
+    public static RelationshipId For(EntityKind sourceKind, Guid sourceId, RelationshipType type, EntityKind? targetKind, Guid? targetId, string? targetExternalKey) =>
+        new(DeterministicId.From(
+            "relationship",
+            sourceKind.ToString(),
+            sourceId.ToString(),
+            type.ToString(),
+            targetKind?.ToString() ?? string.Empty,
+            targetId?.ToString() ?? string.Empty,
+            targetExternalKey ?? string.Empty));
+
+    public override string ToString() => Value.ToString();
+}

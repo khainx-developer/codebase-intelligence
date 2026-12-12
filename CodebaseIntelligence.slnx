@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CodebaseIntelligence.Analysis.Abstractions/CodebaseIntelligence.Analysis.Abstractions.csproj" />
+    <Project Path="src/CodebaseIntelligence.Analysis.DotNet/CodebaseIntelligence.Analysis.DotNet.csproj" />
+    <Project Path="src/CodebaseIntelligence.Api/CodebaseIntelligence.Api.csproj" />
+    <Project Path="src/CodebaseIntelligence.Application/CodebaseIntelligence.Application.csproj" />
+    <Project Path="src/CodebaseIntelligence.Domain/CodebaseIntelligence.Domain.csproj" />
+    <Project Path="src/CodebaseIntelligence.Infrastructure/CodebaseIntelligence.Infrastructure.csproj" />
+    <Project Path="src/CodebaseIntelligence.Ingestion/CodebaseIntelligence.Ingestion.csproj" />
+    <Project Path="src/CodebaseIntelligence.Knowledge/CodebaseIntelligence.Knowledge.csproj" />
+    <Project Path="src/CodebaseIntelligence.Mcp/CodebaseIntelligence.Mcp.csproj" />
+    <Project Path="src/CodebaseIntelligence.Retrieval/CodebaseIntelligence.Retrieval.csproj" />
+    <Project Path="src/CodebaseIntelligence.Worker/CodebaseIntelligence.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CodebaseIntelligence.IntegrationTests/CodebaseIntelligence.IntegrationTests.csproj" />
+    <Project Path="tests/CodebaseIntelligence.UnitTests/CodebaseIntelligence.UnitTests.csproj" />
+  </Folder>
+</Solution>
