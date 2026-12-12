@@ -15,7 +15,7 @@ Strategy: vertical slices. The first target is the architecture doc's section 20
 - [ ] 0005 Embedding provider and dimension (provider-neutral abstraction; pick one default)
 - [ ] 0006 Whether AI interpretations need human approval before reuse (recommend: stored as `proposed`, excluded from default results until accepted)
 
-## M0 Solution scaffolding
+## M0 — Solution scaffolding
 
 Goal: empty but correct skeleton that builds, tests, and runs Postgres locally.
 
@@ -29,7 +29,7 @@ Goal: empty but correct skeleton that builds, tests, and runs Postgres locally.
 
 **Exit:** `dotnet build` and `dotnet test` pass on a clean clone; API starts and connects to Postgres.
 
-## M1 Phase 1: Repository knowledge foundation
+## M1 — Phase 1: Repository knowledge foundation
 
 ### M1.1 Domain and storage
 - [x] Domain: Workspace, Repository, Commit ref, File, Symbol, Relationship, Evidence, KnowledgeVersion, IngestionJob; strongly typed IDs
@@ -64,7 +64,7 @@ Goal: empty but correct skeleton that builds, tests, and runs Postgres locally.
 
 **Exit:** Index two repositories (one C#, one TypeScript or both) and query files, symbols, dependencies with source evidence.
 
-## M2 Ã¢â‚¬â€ First vertical slice: MCP
+## M2 — First vertical slice: MCP
 
 (Pulled forward from Phase 4 per architecture section 20.)
 
@@ -76,7 +76,7 @@ Goal: empty but correct skeleton that builds, tests, and runs Postgres locally.
 
 **Exit:** An external agent answers real questions about the indexed repos through MCP with no domain logic in the MCP layer.
 
-## M3 Ã¢â‚¬â€ Phase 2: Semantic knowledge and retrieval
+## M3 — Phase 2: Semantic knowledge and retrieval
 
 - [ ] Chunking strategy for code (symbol-based) and documents (heading-based)
 - [ ] Embedding abstraction + provider implementation; secret redaction before embedding
@@ -89,7 +89,7 @@ Goal: empty but correct skeleton that builds, tests, and runs Postgres locally.
 
 **Exit:** Natural-language questions return relevant code context with traceable evidence; eval scores tracked.
 
-## M4 Ã¢â‚¬â€ Phase 3: Jira and documents
+## M4 — Phase 3: Jira and documents
 
 - [ ] Jira connector (auth mode per ADR), issues, epics, links, acceptance criteria, comments in scope
 - [ ] Document connector: Markdown first, then Word/PDF; section splitting, versions, hashes
@@ -100,7 +100,7 @@ Goal: empty but correct skeleton that builds, tests, and runs Postgres locally.
 
 **Exit:** A useful, evidence-backed context package for a Jira task.
 
-## M5 Ã¢â‚¬â€ Phase 5: Continuous updates
+## M5 — Phase 5: Continuous updates
 
 - [ ] Git change detection (commit diff, webhooks/polling); GitHub PR/commit connector
 - [ ] Jira update sync; document version detection
@@ -110,7 +110,7 @@ Goal: empty but correct skeleton that builds, tests, and runs Postgres locally.
 
 **Exit:** Source changes update only affected knowledge and are visible through MCP.
 
-## M6 Ã¢â‚¬â€ Phase 6: Advanced intelligence
+## M6 — Phase 6: Advanced intelligence
 
 - [ ] `analyze_impact` (transitive dependents, tests, consumers, linked requirements; labels inferred links)
 - [ ] `explain_business_logic`
