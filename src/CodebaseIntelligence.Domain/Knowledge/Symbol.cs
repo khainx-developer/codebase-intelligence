@@ -7,6 +7,7 @@ public sealed class Symbol
     public required SymbolId Id { get; init; }
     public required WorkspaceId WorkspaceId { get; init; }
     public required RepositoryId RepositoryId { get; init; }
+    /// <summary>References <see cref="SourceFile.Id"/> for the file version span in force at extraction time.</summary>
     public required FileId FileId { get; init; }
 
     /// <summary>Stable key within the repository, e.g. a Roslyn documentation-comment ID. See ADR 0004.</summary>

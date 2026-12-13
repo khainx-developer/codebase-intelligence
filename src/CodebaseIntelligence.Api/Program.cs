@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+using CodebaseIntelligence.Api.Endpoints;
 using CodebaseIntelligence.Infrastructure;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
@@ -7,6 +9,8 @@ using OpenTelemetry.Trace;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddOpenTelemetry()
     .ConfigureResource(r => r.AddService("CodebaseIntelligence.Api"))
@@ -22,6 +26,9 @@ var app = builder.Build();
 
 app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
 app.MapHealthChecks("/health", new() { Predicate = check => check.Tags.Contains("ready") });
+
+app.MapRegistrationEndpoints();
+app.MapIngestionEndpoints();
 
 app.Run();
 

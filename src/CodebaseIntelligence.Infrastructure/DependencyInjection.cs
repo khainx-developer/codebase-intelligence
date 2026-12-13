@@ -1,6 +1,10 @@
 using CodebaseIntelligence.Application.Abstractions;
+using CodebaseIntelligence.Application.Abstractions.Ingestion;
+using CodebaseIntelligence.Application.Abstractions.Registration;
 using CodebaseIntelligence.Infrastructure.Artifacts;
+using CodebaseIntelligence.Infrastructure.Ingestion;
 using CodebaseIntelligence.Infrastructure.Persistence;
+using CodebaseIntelligence.Infrastructure.Registration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,6 +27,8 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.AddSingleton<IArtifactStore, LocalFileArtifactStore>();
 
+        services.AddScoped<ICurrentWorkspace, CurrentWorkspaceScope>();
+
         services.AddDbContext<AppDbContext>((sp, options) =>
             options.UseNpgsql(sp.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString));
 
@@ -31,6 +37,16 @@ public static class DependencyInjection
                 sp => sp.GetRequiredService<IOptions<DatabaseOptions>>().Value.ConnectionString,
                 name: "postgres",
                 tags: ["ready"]);
+
+        services.AddOptions<RegistrationOptions>()
+            .Bind(configuration.GetSection(RegistrationOptions.SectionName))
+            .ValidateOnStart();
+
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<IWorkspaceService, WorkspaceService>();
+        services.AddScoped<IRepositoryService, RepositoryService>();
+        services.AddScoped<IIngestionService, IngestionService>();
+        services.AddScoped<IIngestionStore, IngestionStore>();
 
         return services;
     }

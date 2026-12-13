@@ -1,6 +1,6 @@
 # 0004 Symbol ID scheme and knowledge versioning
 
-Status: Accepted (M1.1)
+Status: Partially superseded by 0007
 
 ## Context
 Ingestion must be idempotent and knowledge must be version-aware (architecture doc sections 7.4, 9.2, 12.2).

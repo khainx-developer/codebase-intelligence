@@ -1,10 +1,18 @@
+using CodebaseIntelligence.Application.Abstractions;
+using CodebaseIntelligence.Domain.Common;
 using CodebaseIntelligence.Domain.Knowledge;
 using Microsoft.EntityFrameworkCore;
 
 namespace CodebaseIntelligence.Infrastructure.Persistence;
 
-public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+public sealed class AppDbContext(
+    DbContextOptions<AppDbContext> options,
+    ICurrentWorkspace? currentWorkspace = null) : DbContext(options)
 {
+    private readonly ICurrentWorkspace? _currentWorkspace = currentWorkspace;
+
+    internal WorkspaceId? ScopedWorkspaceId => _currentWorkspace?.WorkspaceId;
+
     public DbSet<Workspace> Workspaces => Set<Workspace>();
     public DbSet<Repository> Repositories => Set<Repository>();
     public DbSet<KnowledgeVersion> KnowledgeVersions => Set<KnowledgeVersion>();
@@ -16,6 +24,25 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
         configurationBuilder.ConfigureKnowledgeConventions();
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+        ApplyWorkspaceQueryFilters(modelBuilder);
+    }
+
+    private void ApplyWorkspaceQueryFilters(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Repository>().HasQueryFilter(e =>
+            ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
+        modelBuilder.Entity<KnowledgeVersion>().HasQueryFilter(e =>
+            ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
+        modelBuilder.Entity<SourceFile>().HasQueryFilter(e =>
+            ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
+        modelBuilder.Entity<Symbol>().HasQueryFilter(e =>
+            ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
+        modelBuilder.Entity<Relationship>().HasQueryFilter(e =>
+            ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
+        modelBuilder.Entity<IngestionJob>().HasQueryFilter(e =>
+            ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
+    }
 }

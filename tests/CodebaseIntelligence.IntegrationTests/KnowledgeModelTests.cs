@@ -25,9 +25,9 @@ public sealed class KnowledgeModelTests(PostgresFixture postgres) : IClassFixtur
         return (workspace, repo);
     }
 
-    private static SourceFile NewFile(Repository repo, string path) => new()
+    private static SourceFile NewFile(Repository repo, string path, int validFromVersion = 1) => new()
     {
-        Id = FileId.For(repo.Id, path),
+        Id = FileId.For(repo.Id, path, validFromVersion),
         WorkspaceId = repo.WorkspaceId,
         RepositoryId = repo.Id,
         Path = path,
@@ -35,7 +35,7 @@ public sealed class KnowledgeModelTests(PostgresFixture postgres) : IClassFixtur
         ContentHash = new string('a', 64),
         SizeBytes = 10,
         CommitSha = Commit,
-        ValidFromVersion = 1,
+        ValidFromVersion = validFromVersion,
     };
 
     private static Symbol NewSymbol(Repository repo, SourceFile file, string key, string name, string qualified, SymbolKind kind = SymbolKind.Class) => new()

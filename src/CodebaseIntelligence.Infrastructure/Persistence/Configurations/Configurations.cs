@@ -58,7 +58,10 @@ internal sealed class SourceFileConfiguration : IEntityTypeConfiguration<SourceF
         b.Property(x => x.ContentHash).IsRequired().HasMaxLength(64);
         b.Property(x => x.CommitSha).IsRequired().HasMaxLength(64);
         b.HasOne<Repository>().WithMany().HasForeignKey(x => x.RepositoryId).OnDelete(DeleteBehavior.Cascade);
-        b.HasIndex(x => new { x.RepositoryId, x.Path }).IsUnique();
+        b.HasIndex(x => new { x.RepositoryId, x.Path }, "UX_files_RepositoryId_Path_current")
+            .IsUnique()
+            .HasFilter("\"ValidToVersion\" IS NULL");
+        b.HasIndex(x => new { x.RepositoryId, x.Path }, "IX_files_RepositoryId_Path_history");
         b.HasIndex(x => new { x.WorkspaceId, x.RepositoryId, x.ValidToVersion });
 
         // 'simple' config: paths and identifiers must not be stemmed or stop-worded.
@@ -138,8 +141,16 @@ internal sealed class IngestionJobConfiguration : IEntityTypeConfiguration<Inges
         b.Property(x => x.Status).HasConversion<string>().HasMaxLength(32);
         b.Property(x => x.TargetCommitSha).IsRequired().HasMaxLength(64);
         b.Property(x => x.BaseCommitSha).HasMaxLength(64);
+        b.Property(x => x.Checkpoint);
+        b.Property(x => x.Phase).HasDefaultValue(IngestionPhase.None);
+        b.Property(x => x.UpdatedAt);
+        b.Property(x => x.NextAttemptAt);
         b.HasOne<Repository>().WithMany().HasForeignKey(x => x.RepositoryId).OnDelete(DeleteBehavior.Cascade);
         b.HasIndex(x => new { x.WorkspaceId, x.RepositoryId, x.Status });
+        b.HasIndex(x => x.RepositoryId)
+            .IsUnique()
+            .HasFilter("\"Status\" IN ('Queued','Running')")
+            .HasDatabaseName("UX_ingestion_jobs_RepositoryId_active");
     }
 }
 
