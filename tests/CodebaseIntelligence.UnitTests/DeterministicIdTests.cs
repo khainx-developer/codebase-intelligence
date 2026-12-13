@@ -8,16 +8,20 @@ public sealed class DeterministicIdTests
     private static readonly RepositoryId RepoB = new(Guid.Parse("22222222-2222-2222-2222-222222222222"));
 
     [Fact]
-    public void FileId_is_stable_for_same_repo_and_path() =>
-        Assert.Equal(FileId.For(RepoA, "src/A.cs"), FileId.For(RepoA, "src/A.cs"));
+    public void FileId_is_stable_for_same_repo_path_and_version() =>
+        Assert.Equal(FileId.For(RepoA, "src/A.cs", 1), FileId.For(RepoA, "src/A.cs", 1));
 
     [Fact]
     public void FileId_ignores_path_separator_style_and_leading_slash() =>
-        Assert.Equal(FileId.For(RepoA, "src/A.cs"), FileId.For(RepoA, "\\src\\A.cs"));
+        Assert.Equal(FileId.For(RepoA, "src/A.cs", 2), FileId.For(RepoA, "\\src\\A.cs", 2));
 
     [Fact]
     public void FileId_differs_across_repositories() =>
-        Assert.NotEqual(FileId.For(RepoA, "src/A.cs"), FileId.For(RepoB, "src/A.cs"));
+        Assert.NotEqual(FileId.For(RepoA, "src/A.cs", 1), FileId.For(RepoB, "src/A.cs", 1));
+
+    [Fact]
+    public void FileId_differs_across_versions() =>
+        Assert.NotEqual(FileId.For(RepoA, "src/A.cs", 1), FileId.For(RepoA, "src/A.cs", 2));
 
     [Fact]
     public void SymbolId_differs_by_key_and_repository()
@@ -30,7 +34,7 @@ public sealed class DeterministicIdTests
 
     [Fact]
     public void Different_id_kinds_never_collide_for_the_same_parts() =>
-        Assert.NotEqual(FileId.For(RepoA, "x").Value, SymbolId.For(RepoA, "x").Value);
+        Assert.NotEqual(FileId.For(RepoA, "x", 1).Value, SymbolId.For(RepoA, "x").Value);
 
     [Fact]
     public void Parts_cannot_be_shifted_across_boundaries() =>

@@ -19,4 +19,11 @@ public sealed class IngestionJob
     public DateTimeOffset CreatedAt { get; init; }
     public DateTimeOffset? StartedAt { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }
+
+    /// <summary>Last fully upserted path in ordinal order; null before any batch completes.</summary>
+    public string? Checkpoint { get; set; }
+
+    public IngestionPhase Phase { get; set; } = IngestionPhase.None;
+    public DateTimeOffset UpdatedAt { get; set; }
+    public DateTimeOffset? NextAttemptAt { get; set; }
 }

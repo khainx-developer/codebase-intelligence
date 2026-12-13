@@ -2,7 +2,7 @@
 
 Derived from [codebase-intelligence-platform-architecture.md](../codebase-intelligence-platform-architecture.md). Platform: .NET 10, modular monolith, PostgreSQL.
 
-**Current focus:** M1.2 Git connector and ingestion (M1.1 done; M0 leftovers: structured logging config, Worker telemetry)
+**Current focus:** M1.3 C# analyzer (M1.2 done per ADR [0007](decisions/0007-file-id-per-version-span.md) and [0008](decisions/0008-git-cli-connector-and-ingestion.md); M0 leftovers: structured logging config, Worker telemetry)
 
 Strategy: vertical slices. The first target is the architecture doc's section 20 slice: two repos indexed, symbol search and dependency lookup exposed via API and MCP, tested with a real agent.
 
@@ -38,10 +38,10 @@ Goal: empty but correct skeleton that builds, tests, and runs Postgres locally.
 - [x] Artifact store abstraction (local filesystem implementation)
 
 ### M1.2 Git connector and ingestion
-- [ ] Workspace and repository registration (API)
-- [ ] Git connector: clone/fetch (LibGit2Sharp or git CLI), enumerate files at a commit, exclusion rules
-- [ ] Ingestion job pipeline in Worker: job state, checkpoint, retries, idempotent upserts
-- [ ] Knowledge version published transactionally per successful run
+- [x] Workspace and repository registration (API). **Known gap:** no API authentication until M1.5 (workspace path scoping only); see ADR 0008.
+- [x] Git connector: git CLI mirror/fetch, enumerate files at a commit, exclusion rules (ADR 0008)
+- [x] Ingestion job pipeline in Worker: job state, checkpoint, retries, idempotent upserts (ADR 0007 file versioning)
+- [x] Knowledge version published transactionally per successful run
 
 ### M1.3 C# analyzer
 - [ ] Analysis.Abstractions: extraction result contract (entities, relationships, evidence, diagnostics)

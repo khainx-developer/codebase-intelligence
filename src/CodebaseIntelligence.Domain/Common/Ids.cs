@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace CodebaseIntelligence.Domain.Common;
 
 public readonly record struct WorkspaceId(Guid Value)
@@ -24,11 +26,15 @@ public readonly record struct IngestionJobId(Guid Value)
     public override string ToString() => Value.ToString();
 }
 
-/// <summary>Deterministic: derived from repository + normalized path.</summary>
+/// <summary>Deterministic: repository + normalized path + ValidFromVersion; identifies one version span.</summary>
 public readonly record struct FileId(Guid Value)
 {
-    public static FileId For(RepositoryId repository, string path) =>
-        new(DeterministicId.From("file", repository.ToString(), DeterministicId.NormalizePath(path)));
+    public static FileId For(RepositoryId repository, string path, int validFromVersion) =>
+        new(DeterministicId.From(
+            "file",
+            repository.ToString(),
+            DeterministicId.NormalizePath(path),
+            validFromVersion.ToString(CultureInfo.InvariantCulture)));
 
     public override string ToString() => Value.ToString();
 }

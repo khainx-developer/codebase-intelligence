@@ -1,0 +1,83 @@
+using CodebaseIntelligence.Domain.Common;
+using CodebaseIntelligence.Domain.Knowledge;
+using CodebaseIntelligence.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Testcontainers.PostgreSql;
+
+namespace CodebaseIntelligence.IntegrationTests;
+
+public sealed class MigrationTests : IAsyncLifetime
+{
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("pgvector/pgvector:pg17").Build();
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public async ValueTask InitializeAsync() => await _container.StartAsync();
+
+    public async ValueTask DisposeAsync() => await _container.DisposeAsync();
+
+    [Fact]
+    public async Task FileVersionSpans_migration_preserves_existing_rows()
+    {
+        var workspace = new Workspace
+        {
+            Id = WorkspaceId.New(),
+            Name = "w-" + Guid.NewGuid().ToString("N"),
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+        var repo = new Repository
+        {
+            Id = RepositoryId.New(),
+            WorkspaceId = workspace.Id,
+            Name = "r",
+            Location = "https://example.invalid/r.git",
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+        var fileId = FileId.For(repo.Id, "src/Legacy.cs", 1);
+        var file = new SourceFile
+        {
+            Id = fileId,
+            WorkspaceId = workspace.Id,
+            RepositoryId = repo.Id,
+            Path = "src/Legacy.cs",
+            Language = SourceLanguage.CSharp,
+            ContentHash = new string('c', 64),
+            SizeBytes = 3,
+            CommitSha = new string('d', 40),
+            ValidFromVersion = 1,
+        };
+        var jobId = IngestionJobId.New();
+        var jobCreatedAt = DateTimeOffset.UtcNow;
+
+        await using (var db = CreateContext())
+        {
+            var migrator = db.Database.GetService<IMigrator>();
+            await migrator.MigrateAsync("InitialKnowledgeModel", Ct);
+            db.AddRange(workspace, repo, file);
+            await db.SaveChangesAsync(Ct);
+
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                 INSERT INTO ingestion_jobs ("Id", "WorkspaceId", "RepositoryId", "Type", "Status", "TargetCommitSha", "Attempts", "CreatedAt")
+                 VALUES ({jobId.Value}, {workspace.Id.Value}, {repo.Id.Value}, 'FullIndex', 'Queued', {new string('e', 40)}, 0, {jobCreatedAt})
+                 """,
+                Ct);
+        }
+
+        await using var migrated = CreateContext();
+        await migrated.Database.MigrateAsync(Ct);
+
+        var loadedFile = await migrated.Files.AsNoTracking().SingleAsync(f => f.Id == fileId, Ct);
+        Assert.Equal(fileId, loadedFile.Id);
+
+        var loadedJob = await migrated.IngestionJobs.AsNoTracking().SingleAsync(j => j.Id == jobId, Ct);
+        Assert.Equal(IngestionPhase.None, loadedJob.Phase);
+        Assert.Equal(loadedJob.CreatedAt, loadedJob.UpdatedAt);
+        Assert.Null(loadedJob.Checkpoint);
+        Assert.Null(loadedJob.NextAttemptAt);
+    }
+
+    private AppDbContext CreateContext() =>
+        new(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(_container.GetConnectionString()).Options);
+}

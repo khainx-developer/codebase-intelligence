@@ -1,0 +1,71 @@
+using CodebaseIntelligence.Application.Abstractions.Registration;
+using CodebaseIntelligence.Domain.Common;
+
+namespace CodebaseIntelligence.Api.Endpoints;
+
+/// <summary>Ingestion job enqueue and status. No authentication until M1.5.</summary>
+public static class IngestionEndpoints
+{
+    public static IEndpointRouteBuilder MapIngestionEndpoints(this IEndpointRouteBuilder app)
+    {
+        app.MapPost(
+            "/workspaces/{workspaceId:guid}/repositories/{repositoryId:guid}/ingestions",
+            EnqueueIngestion);
+        app.MapGet(
+            "/workspaces/{workspaceId:guid}/repositories/{repositoryId:guid}/ingestions/{jobId:guid}",
+            GetIngestionJob);
+        return app;
+    }
+
+    private static async Task<IResult> EnqueueIngestion(
+        Guid workspaceId,
+        Guid repositoryId,
+        EnqueueIngestionRequest body,
+        IIngestionService ingestion,
+        CancellationToken ct)
+    {
+        var result = await ingestion.EnqueueAsync(
+            new WorkspaceId(workspaceId),
+            new RepositoryId(repositoryId),
+            body.CommitSha,
+            ct);
+
+        return MapJob(workspaceId, repositoryId, result);
+    }
+
+    private static async Task<IResult> GetIngestionJob(
+        Guid workspaceId,
+        Guid repositoryId,
+        Guid jobId,
+        IIngestionService ingestion,
+        CancellationToken ct)
+    {
+        var result = await ingestion.GetJobAsync(
+            new WorkspaceId(workspaceId),
+            new RepositoryId(repositoryId),
+            new IngestionJobId(jobId),
+            ct);
+
+        return MapJob(workspaceId, repositoryId, result);
+    }
+
+    private static IResult MapJob(
+        Guid workspaceId,
+        Guid repositoryId,
+        ServiceResult<IngestionJobDto> result)
+    {
+        return result.Outcome switch
+        {
+            ServiceOutcome.Created => Results.Created(
+                $"/workspaces/{workspaceId}/repositories/{repositoryId}/ingestions/{result.Value!.Id.Value}",
+                result.Value),
+            ServiceOutcome.Ok => Results.Ok(result.Value),
+            ServiceOutcome.NotFound => Results.NotFound(),
+            ServiceOutcome.Conflict => Results.Conflict(new { error = result.Error }),
+            ServiceOutcome.Invalid => Results.BadRequest(new { error = result.Error }),
+            _ => Results.StatusCode(500),
+        };
+    }
+
+    public sealed record EnqueueIngestionRequest(string CommitSha);
+}

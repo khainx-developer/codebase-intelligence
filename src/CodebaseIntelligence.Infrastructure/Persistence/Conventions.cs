@@ -35,5 +35,6 @@ internal static class ConventionExtensions
         b.Properties<KnowledgeVersionStatus>().HaveConversion<string>().HaveMaxLength(32);
         b.Properties<IngestionJobType>().HaveConversion<string>().HaveMaxLength(32);
         b.Properties<IngestionJobStatus>().HaveConversion<string>().HaveMaxLength(32);
+        b.Properties<IngestionPhase>().HaveConversion<string>().HaveMaxLength(32);
     }
 }

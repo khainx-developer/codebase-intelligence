@@ -4,6 +4,7 @@ namespace CodebaseIntelligence.Domain.Knowledge;
 
 public sealed class SourceFile
 {
+    /// <summary>Version-span identity; one row per span, not per path. See ADR 0007.</summary>
     public required FileId Id { get; init; }
     public required WorkspaceId WorkspaceId { get; init; }
     public required RepositoryId RepositoryId { get; init; }

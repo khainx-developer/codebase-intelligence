@@ -90,3 +90,13 @@ public enum IngestionJobStatus
     Succeeded,
     Failed,
 }
+
+public enum IngestionPhase
+{
+    None,
+    Fetching,
+    Enumerating,
+    Upserting,
+    Closing,
+    Publishing,
+}
