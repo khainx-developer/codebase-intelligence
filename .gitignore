@@ -1,11 +1,11 @@
-bin/
+﻿bin/
 obj/
 .vs/
 *.user
 *.suo
 node_modules/
 TestResults/
-artifacts/
+/artifacts/
 .env
 appsettings.*.local.json
 .claude/settings.local.json
