@@ -2,7 +2,7 @@
 
 Derived from [codebase-intelligence-platform-architecture.md](../codebase-intelligence-platform-architecture.md). Platform: .NET 10, modular monolith, PostgreSQL.
 
-**Current focus:** M1.3 C# analyzer (M1.2 done per ADR [0007](decisions/0007-file-id-per-version-span.md) and [0008](decisions/0008-git-cli-connector-and-ingestion.md); M0 leftovers: structured logging config, Worker telemetry)
+**Current focus:** M1.4 TypeScript analyzer (M1.3 done; M1.2 done per ADR [0007](decisions/0007-file-id-per-version-span.md) and [0008](decisions/0008-git-cli-connector-and-ingestion.md); M0 leftovers: structured logging config, Worker telemetry)
 
 Strategy: vertical slices. The first target is the architecture doc's section 20 slice: two repos indexed, symbol search and dependency lookup exposed via API and MCP, tested with a real agent.
 
@@ -44,11 +44,11 @@ Goal: empty but correct skeleton that builds, tests, and runs Postgres locally.
 - [x] Knowledge version published transactionally per successful run
 
 ### M1.3 C# analyzer
-- [ ] Analysis.Abstractions: extraction result contract (entities, relationships, evidence, diagnostics)
-- [ ] Roslyn + MSBuildWorkspace loader with failure tolerance
-- [ ] Extract projects, namespaces, types, members, tests
-- [ ] Relationships: Defines, Contains, Implements, Inherits, Calls, References, Overrides, DependsOn (project/package)
-- [ ] Fixture-based tests, determinism test
+- [x] Analysis.Abstractions: extraction result contract (entities, relationships, evidence, diagnostics)
+- [x] Roslyn + MSBuildWorkspace loader with failure tolerance
+- [x] Extract projects, namespaces, types, members, tests
+- [x] Relationships: Defines, Contains, Implements, Inherits, Calls, References, Overrides, DependsOn (project/package)
+- [x] Fixture-based tests, determinism test
 
 ### M1.4 TypeScript analyzer
 - [ ] `tools/typescript-analyzer` Node tool emitting the same JSON contract

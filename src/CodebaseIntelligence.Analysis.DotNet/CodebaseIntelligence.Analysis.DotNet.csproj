@@ -2,7 +2,19 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CodebaseIntelligence.Analysis.Abstractions\CodebaseIntelligence.Analysis.Abstractions.csproj" />
+    <ProjectReference Include="..\CodebaseIntelligence.Domain\CodebaseIntelligence.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Build.Framework" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.Build.Locator" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CodebaseIntelligence.UnitTests" />
   </ItemGroup>
 
 </Project>
-

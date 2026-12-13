@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-</Project>
+  <ItemGroup>
+    <ProjectReference Include="..\CodebaseIntelligence.Domain\CodebaseIntelligence.Domain.csproj" />
+  </ItemGroup>
 
+</Project>
