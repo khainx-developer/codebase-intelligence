@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://codebase-intelligence.local/schema/extraction.v1.schema.json",
+  "title": "CodeExtractionDocumentV1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "analyzerVersion", "symbols", "relationships", "diagnostics"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "analyzerVersion": { "type": "string", "minLength": 1 },
+    "symbols": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/symbol" }
+    },
+    "relationships": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/relationship" }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/diagnostic" }
+    }
+  },
+  "$defs": {
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "startLine", "endLine"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "startLine": { "type": "integer", "minimum": 1 },
+        "endLine": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "symbolKind": {
+      "type": "string",
+      "enum": ["Module", "Function", "Class", "Constructor", "Method", "Property", "Project", "Package"]
+    },
+    "sourceLanguage": {
+      "type": "string",
+      "enum": ["TypeScript", "JavaScript", "Unknown"]
+    },
+    "relationshipType": {
+      "type": "string",
+      "enum": ["Contains", "Imports", "Calls", "DependsOn"]
+    },
+    "origin": {
+      "type": "string",
+      "enum": ["Deterministic"]
+    },
+    "confidence": {
+      "type": "string",
+      "enum": ["High", "Medium", "Low"]
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["Info", "Warning", "Error"]
+    },
+    "symbol": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "name",
+        "qualifiedName",
+        "kind",
+        "language",
+        "parentKey",
+        "signature",
+        "accessibility",
+        "evidence",
+        "extractionMethod"
+      ],
+      "properties": {
+        "key": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "qualifiedName": { "type": "string" },
+        "kind": { "$ref": "#/$defs/symbolKind" },
+        "language": { "$ref": "#/$defs/sourceLanguage" },
+        "parentKey": { "type": ["string", "null"] },
+        "signature": { "type": ["string", "null"] },
+        "accessibility": { "enum": ["public", "protected", "private", null] },
+        "evidence": { "$ref": "#/$defs/evidence" },
+        "extractionMethod": { "type": "string", "minLength": 1 }
+      }
+    },
+    "relationship": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sourceKey",
+        "type",
+        "targetKey",
+        "origin",
+        "confidence",
+        "evidence",
+        "extractionMethod"
+      ],
+      "properties": {
+        "sourceKey": { "type": "string", "minLength": 1 },
+        "type": { "$ref": "#/$defs/relationshipType" },
+        "targetKey": { "type": "string", "minLength": 1 },
+        "origin": { "$ref": "#/$defs/origin" },
+        "confidence": { "$ref": "#/$defs/confidence" },
+        "evidence": { "$ref": "#/$defs/evidence" },
+        "extractionMethod": { "type": "string", "minLength": 1 }
+      }
+    },
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["severity", "code", "message"],
+      "properties": {
+        "severity": { "$ref": "#/$defs/severity" },
+        "code": { "type": "string", "minLength": 1 },
+        "message": { "type": "string" },
+        "path": { "type": ["string", "null"] },
+        "line": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}
