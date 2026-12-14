@@ -11,6 +11,8 @@ public sealed class FaultInjectingGitConnector(IGitConnector inner) : IGitConnec
 
     public Exception? PermanentExceptionOnResolve { get; set; }
 
+    public Exception? TransientExceptionOnCheckout { get; set; }
+
     public Task<MirrorInfo> EnsureMirrorAsync(RepositoryId repository, string location, CancellationToken ct)
     {
         EnsureMirrorCallCount++;
@@ -34,4 +36,14 @@ public sealed class FaultInjectingGitConnector(IGitConnector inner) : IGitConnec
 
     public Task<GitTreeListing> ListFilesAsync(RepositoryId repository, string commitSha, CancellationToken ct) =>
         inner.ListFilesAsync(repository, commitSha, ct);
+
+    public Task<IGitCheckout> CheckoutAsync(RepositoryId repository, string commitSha, CancellationToken ct)
+    {
+        if (TransientExceptionOnCheckout is not null)
+        {
+            throw TransientExceptionOnCheckout;
+        }
+
+        return inner.CheckoutAsync(repository, commitSha, ct);
+    }
 }

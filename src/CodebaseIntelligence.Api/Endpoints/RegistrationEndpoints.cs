@@ -2,17 +2,18 @@ using CodebaseIntelligence.Application.Abstractions.Registration;
 using CodebaseIntelligence.Domain.Common;
 namespace CodebaseIntelligence.Api.Endpoints;
 
-/// <summary>Workspace and repository registration. No authentication until M1.5 (workspace path scoping only).</summary>
+/// <summary>Workspace and repository registration. Secured with API keys (ADR 0017).</summary>
 public static class RegistrationEndpoints
 {
     public static IEndpointRouteBuilder MapRegistrationEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("");
+        var admin = app.MapGroup("").RequireAuthorization(Auth.ApiKeyAuth.AdminPolicy);
+        admin.MapPost("/workspaces", CreateWorkspace);
+        admin.MapGet("/workspaces/{workspaceId:guid}", GetWorkspace);
 
-        group.MapPost("/workspaces", CreateWorkspace);
-        group.MapGet("/workspaces/{id:guid}", GetWorkspace);
-        group.MapPost("/workspaces/{workspaceId:guid}/repositories", RegisterRepository);
-        group.MapGet("/workspaces/{workspaceId:guid}/repositories/{id:guid}", GetRepository);
+        var workspace = app.MapGroup("").RequireAuthorization(Auth.ApiKeyAuth.WorkspacePolicy);
+        workspace.MapPost("/workspaces/{workspaceId:guid}/repositories", RegisterRepository);
+        workspace.MapGet("/workspaces/{workspaceId:guid}/repositories/{id:guid}", GetRepository);
 
         return app;
     }
@@ -28,9 +29,9 @@ public static class RegistrationEndpoints
             : null);
     }
 
-    private static async Task<IResult> GetWorkspace(Guid id, IWorkspaceService workspaces, CancellationToken ct)
+    private static async Task<IResult> GetWorkspace(Guid workspaceId, IWorkspaceService workspaces, CancellationToken ct)
     {
-        var result = await workspaces.GetAsync(new WorkspaceId(id), ct);
+        var result = await workspaces.GetAsync(new WorkspaceId(workspaceId), ct);
         return MapWorkspace(result, createdLocation: null);
     }
 

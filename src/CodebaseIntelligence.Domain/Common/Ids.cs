@@ -26,6 +26,12 @@ public readonly record struct IngestionJobId(Guid Value)
     public override string ToString() => Value.ToString();
 }
 
+public readonly record struct ApiKeyId(Guid Value)
+{
+    public static ApiKeyId New() => new(Guid.CreateVersion7());
+    public override string ToString() => Value.ToString();
+}
+
 /// <summary>Deterministic: repository + normalized path + ValidFromVersion; identifies one version span.</summary>
 public readonly record struct FileId(Guid Value)
 {

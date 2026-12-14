@@ -1,3 +1,4 @@
+using CodebaseIntelligence.Analysis.Abstractions;
 using CodebaseIntelligence.Application.Abstractions.Git;
 using CodebaseIntelligence.Domain.Common;
 using CodebaseIntelligence.Domain.Knowledge;
@@ -39,7 +40,9 @@ public interface IIngestionStore
         IReadOnlySet<string> presentPaths,
         CancellationToken ct);
 
-    Task PublishAsync(ClaimedJob job, BuildingVersion version, CancellationToken ct);
+    Task PublishAsync(ClaimedJob job, BuildingVersion version, CodeExtractionResult extraction, CancellationToken ct);
+
+    Task<bool> NeedsAnalysisAsync(ClaimedJob job, CancellationToken ct);
 
     Task RequeueAsync(ClaimedJob job, string errorMessage, DateTimeOffset nextAttemptAt, CancellationToken ct);
 

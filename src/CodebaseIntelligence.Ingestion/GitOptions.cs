@@ -9,6 +9,9 @@ public sealed class GitOptions
     [Required]
     public string MirrorRoot { get; init; } = string.Empty;
 
+    [Required]
+    public string WorkRoot { get; init; } = string.Empty;
+
     public long MaxFileSizeBytes { get; init; } = 1_048_576;
 
     public TimeSpan ProcessTimeout { get; init; } = TimeSpan.FromMinutes(5);

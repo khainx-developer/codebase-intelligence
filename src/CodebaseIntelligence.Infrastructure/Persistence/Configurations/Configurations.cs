@@ -1,3 +1,4 @@
+using CodebaseIntelligence.Domain.Access;
 using CodebaseIntelligence.Domain.Common;
 using CodebaseIntelligence.Domain.Knowledge;
 using Microsoft.EntityFrameworkCore;
@@ -91,14 +92,32 @@ internal sealed class SymbolConfiguration : IEntityTypeConfiguration<Symbol>
         b.HasOne<Repository>().WithMany().HasForeignKey(x => x.RepositoryId).OnDelete(DeleteBehavior.Cascade);
         b.HasOne<SourceFile>().WithMany().HasForeignKey(x => x.FileId).OnDelete(DeleteBehavior.Cascade);
 
-        b.HasIndex(x => new { x.WorkspaceId, x.RepositoryId, x.QualifiedName });
+        b.HasIndex(x => new { x.WorkspaceId, x.QualifiedName });
         b.HasIndex(x => new { x.WorkspaceId, x.Name });
         b.HasIndex(x => x.FileId);
         b.HasIndex(x => x.ParentId);
 
         b.Property<NpgsqlTypes.NpgsqlTsVector>("SearchVector")
-            .HasComputedColumnSql($"to_tsvector('simple', {SearchText.Tokens("\"Name\"")} || ' ' || {SearchText.Tokens("\"QualifiedName\"")})", stored: true);
+            .HasComputedColumnSql(
+                $"setweight(to_tsvector('simple', {SearchText.Tokens("\"Name\"")}), 'A') || setweight(to_tsvector('simple', {SearchText.Tokens("\"QualifiedName\"")}), 'B') || setweight(to_tsvector('simple', {SearchText.Tokens("\"Signature\"")}), 'C')",
+                stored: true);
         b.HasIndex("SearchVector").HasMethod("GIN");
+    }
+}
+
+internal sealed class ApiKeyConfiguration : IEntityTypeConfiguration<ApiKey>
+{
+    public void Configure(EntityTypeBuilder<ApiKey> b)
+    {
+        b.ToTable("api_keys");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Name).IsRequired().HasMaxLength(200);
+        b.Property(x => x.Prefix).IsRequired().HasMaxLength(8);
+        b.Property(x => x.KeyHash).IsRequired().HasMaxLength(32);
+        b.HasOne<Workspace>().WithMany().HasForeignKey(x => x.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => x.Prefix).IsUnique();
+        b.HasIndex(x => x.WorkspaceId);
     }
 }
 

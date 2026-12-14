@@ -19,4 +19,11 @@ public interface IGitConnector
     Task<string> ResolveCommitAsync(RepositoryId repository, string refOrSha, CancellationToken ct);
 
     Task<GitTreeListing> ListFilesAsync(RepositoryId repository, string commitSha, CancellationToken ct);
+
+    Task<IGitCheckout> CheckoutAsync(RepositoryId repository, string commitSha, CancellationToken ct);
+}
+
+public interface IGitCheckout : IAsyncDisposable
+{
+    string RootPath { get; }
 }

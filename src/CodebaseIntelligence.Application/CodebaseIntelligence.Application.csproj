@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <ProjectReference Include="..\CodebaseIntelligence.Analysis.Abstractions\CodebaseIntelligence.Analysis.Abstractions.csproj" />
     <ProjectReference Include="..\CodebaseIntelligence.Domain\CodebaseIntelligence.Domain.csproj" />
   </ItemGroup>
 

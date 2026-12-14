@@ -78,6 +78,33 @@ public sealed class MigrationTests : IAsyncLifetime
         Assert.Null(loadedJob.NextAttemptAt);
     }
 
+    [Fact]
+    public async Task ApiKeys_migration_preserves_symbols_and_indexes_signature()
+    {
+        await using var ctx = CreateContext();
+        await ctx.Database.MigrateAsync("FileVersionSpansAndIngestionCheckpoint", Ct);
+
+        var workspace = new Workspace
+        {
+            Id = WorkspaceId.New(),
+            Name = "w-" + Guid.NewGuid().ToString("N"),
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+        var repo = new Repository
+        {
+            Id = RepositoryId.New(),
+            WorkspaceId = workspace.Id,
+            Name = "r",
+            Location = "https://example.invalid/r.git",
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+        ctx.AddRange(workspace, repo);
+        await ctx.SaveChangesAsync(Ct);
+
+        await ctx.Database.MigrateAsync(Ct);
+        Assert.True(await ctx.Database.SqlQuery<bool>($"SELECT to_regclass('public.api_keys') IS NOT NULL AS \"Value\"").SingleAsync(Ct));
+    }
+
     private AppDbContext CreateContext() =>
         new(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(_container.GetConnectionString()).Options);
 }

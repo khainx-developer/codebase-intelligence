@@ -12,6 +12,7 @@ internal sealed class IngestionJobIdConverter() : ValueConverter<IngestionJobId,
 internal sealed class FileIdConverter() : ValueConverter<FileId, Guid>(v => v.Value, v => new FileId(v));
 internal sealed class SymbolIdConverter() : ValueConverter<SymbolId, Guid>(v => v.Value, v => new SymbolId(v));
 internal sealed class RelationshipIdConverter() : ValueConverter<RelationshipId, Guid>(v => v.Value, v => new RelationshipId(v));
+internal sealed class ApiKeyIdConverter() : ValueConverter<ApiKeyId, Guid>(v => v.Value, v => new ApiKeyId(v));
 
 internal static class ConventionExtensions
 {
@@ -24,6 +25,7 @@ internal static class ConventionExtensions
         b.Properties<FileId>().HaveConversion<FileIdConverter>();
         b.Properties<SymbolId>().HaveConversion<SymbolIdConverter>();
         b.Properties<RelationshipId>().HaveConversion<RelationshipIdConverter>();
+        b.Properties<ApiKeyId>().HaveConversion<ApiKeyIdConverter>();
 
         // Enums are stored as text so rows stay readable and enum reordering can't corrupt data.
         b.Properties<EntityKind>().HaveConversion<string>().HaveMaxLength(32);

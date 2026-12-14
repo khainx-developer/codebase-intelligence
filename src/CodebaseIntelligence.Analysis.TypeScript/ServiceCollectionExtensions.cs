@@ -1,6 +1,8 @@
 using CodebaseIntelligence.Analysis.Abstractions;
+using CodebaseIntelligence.Domain.Common;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace CodebaseIntelligence.Analysis.TypeScript;
@@ -16,7 +18,11 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<IValidateOptions<TypeScriptAnalyzerOptions>, TypeScriptAnalyzerOptionsValidator>();
         services.AddSingleton<NodeProcessRunner>();
-        services.AddSingleton<ICodeAnalyzer, TypeScriptCodeAnalyzer>();
+        services.AddKeyedSingleton<ICodeAnalyzer>(SourceLanguage.TypeScript, (sp, _) =>
+            new TypeScriptCodeAnalyzer(
+                sp.GetRequiredService<NodeProcessRunner>(),
+                sp.GetRequiredService<IOptions<TypeScriptAnalyzerOptions>>(),
+                sp.GetRequiredService<ILogger<TypeScriptCodeAnalyzer>>()));
 
         return services;
     }
