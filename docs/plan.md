@@ -2,14 +2,14 @@
 
 Derived from [codebase-intelligence-platform-architecture.md](../codebase-intelligence-platform-architecture.md). Platform: .NET 10, modular monolith, PostgreSQL.
 
-**Current focus:** M1.5 Query API (M1.4 done per ADRs [0010](decisions/0010-typescript-extraction-keys.md)–[0016](decisions/0016-typescript-json-contract-and-schema.md); M1.3 done; M1.2 done per ADR [0007](decisions/0007-file-id-per-version-span.md) and [0008](decisions/0008-git-cli-connector-and-ingestion.md); M0 leftovers: structured logging config, Worker telemetry)
+**Current focus:** M2 First vertical slice MCP (M1.5 done per ADRs [0017](decisions/0017-api-key-auth.md) and [0018](decisions/0018-query-api-paging-fts-depth.md); M1.4 done; M0 leftovers: structured logging config, Worker telemetry)
 
 Strategy: vertical slices. The first target is the architecture doc's section 20 slice: two repos indexed, symbol search and dependency lookup exposed via API and MCP, tested with a real agent.
 
 ## Decisions to make early (record as ADRs)
 
 - [ ] 0001 Deployment target for v1 (recommend: local / team-hosted via docker compose)
-- [ ] 0002 Auth for the API/MCP in v1 (recommend: API keys per workspace; OIDC later)
+- [x] 0002 Auth for the API/MCP in v1 — REST API keys per workspace ([ADR 0017](decisions/0017-api-key-auth.md)); OIDC later
 - [ ] 0003 MCP transport (recommend: Streamable HTTP, plus stdio for local use)
 - [x] 0004 Symbol ID scheme (workspace + repo + documentation-comment ID; version-aware via commit)
 - [ ] 0005 Embedding provider and dimension (provider-neutral abstraction; pick one default)
@@ -38,7 +38,7 @@ Goal: empty but correct skeleton that builds, tests, and runs Postgres locally.
 - [x] Artifact store abstraction (local filesystem implementation)
 
 ### M1.2 Git connector and ingestion
-- [x] Workspace and repository registration (API). **Known gap:** no API authentication until M1.5 (workspace path scoping only); see ADR 0008.
+- [x] Workspace and repository registration (API), secured with API keys (ADR [0017](decisions/0017-api-key-auth.md)).
 - [x] Git connector: git CLI mirror/fetch, enumerate files at a commit, exclusion rules (ADR 0008)
 - [x] Ingestion job pipeline in Worker: job state, checkpoint, retries, idempotent upserts (ADR 0007 file versioning)
 - [x] Knowledge version published transactionally per successful run
@@ -57,10 +57,10 @@ Goal: empty but correct skeleton that builds, tests, and runs Postgres locally.
 - [x] Fixture tests
 
 ### M1.5 Query API
-- [ ] Exact symbol search + FTS search with scope filters
-- [ ] Get symbol with evidence; bounded dependency lookup (direct and depth-capped transitive)
-- [ ] Pagination, limits, truncation warnings
-- [ ] Workspace authorization (API keys)
+- [x] Exact symbol search + FTS search with scope filters
+- [x] Get symbol with evidence; bounded dependency lookup (direct and depth-capped transitive)
+- [x] Pagination, limits, truncation warnings
+- [x] Workspace authorization (API keys)
 
 **Exit:** Index two repositories (one C#, one TypeScript or both) and query files, symbols, dependencies with source evidence.
 

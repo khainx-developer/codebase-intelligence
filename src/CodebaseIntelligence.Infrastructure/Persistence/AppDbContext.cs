@@ -1,4 +1,5 @@
 using CodebaseIntelligence.Application.Abstractions;
+using CodebaseIntelligence.Domain.Access;
 using CodebaseIntelligence.Domain.Common;
 using CodebaseIntelligence.Domain.Knowledge;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +21,7 @@ public sealed class AppDbContext(
     public DbSet<Symbol> Symbols => Set<Symbol>();
     public DbSet<Relationship> Relationships => Set<Relationship>();
     public DbSet<IngestionJob> IngestionJobs => Set<IngestionJob>();
+    public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
         configurationBuilder.ConfigureKnowledgeConventions();

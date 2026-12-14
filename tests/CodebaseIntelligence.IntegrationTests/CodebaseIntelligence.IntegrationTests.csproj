@@ -5,6 +5,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Build.Framework" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="coverlet.collector" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.Extensions.Configuration" />
@@ -21,6 +25,8 @@
     <ProjectReference Include="..\..\src\CodebaseIntelligence.Infrastructure\CodebaseIntelligence.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\CodebaseIntelligence.Application\CodebaseIntelligence.Application.csproj" />
     <ProjectReference Include="..\..\src\CodebaseIntelligence.Ingestion\CodebaseIntelligence.Ingestion.csproj" />
+    <ProjectReference Include="..\..\src\CodebaseIntelligence.Analysis.DotNet\CodebaseIntelligence.Analysis.DotNet.csproj" />
+    <ProjectReference Include="..\..\src\CodebaseIntelligence.Analysis.TypeScript\CodebaseIntelligence.Analysis.TypeScript.csproj" />
   </ItemGroup>
 
   <ItemGroup>

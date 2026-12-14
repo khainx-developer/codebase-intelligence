@@ -1,14 +1,16 @@
+using CodebaseIntelligence.Analysis.Abstractions;
 using CodebaseIntelligence.Application.Abstractions.Git;
 using CodebaseIntelligence.Application.Abstractions.Ingestion;
 using CodebaseIntelligence.Domain.Common;
 using CodebaseIntelligence.Domain.Knowledge;
 using CodebaseIntelligence.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace CodebaseIntelligence.Infrastructure.Ingestion;
 
-internal sealed class IngestionStore(AppDbContext db, TimeProvider time) : IIngestionStore
+internal sealed class IngestionStore(AppDbContext db, TimeProvider time, ILogger<IngestionStore> logger) : IIngestionStore
 {
     public async Task<ClaimedJob?> ClaimNextAsync(TimeSpan leaseTimeout, int maxAttempts, CancellationToken ct)
     {
@@ -282,10 +284,34 @@ internal sealed class IngestionStore(AppDbContext db, TimeProvider time) : IInge
             .ExecuteUpdateAsync(s => s.SetProperty(f => f.ValidToVersion, version.Number), ct);
     }
 
-    public async Task PublishAsync(ClaimedJob job, BuildingVersion version, CancellationToken ct)
+    public async Task<bool> NeedsAnalysisAsync(ClaimedJob job, CancellationToken ct)
+    {
+        var hasAnalyzable = await db.Files.IgnoreQueryFilters().AsNoTracking()
+            .AnyAsync(
+                f => f.WorkspaceId == job.WorkspaceId
+                     && f.RepositoryId == job.RepositoryId
+                     && f.ValidToVersion == null
+                     && (f.Language == SourceLanguage.CSharp || f.Language == SourceLanguage.TypeScript),
+                ct);
+        if (!hasAnalyzable)
+        {
+            return false;
+        }
+
+        return !await db.Symbols.IgnoreQueryFilters().AsNoTracking()
+            .AnyAsync(
+                s => s.WorkspaceId == job.WorkspaceId
+                     && s.RepositoryId == job.RepositoryId
+                     && s.ValidToVersion == null,
+                ct);
+    }
+
+    public async Task PublishAsync(ClaimedJob job, BuildingVersion version, CodeExtractionResult extraction, CancellationToken ct)
     {
         var now = time.GetUtcNow();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        await PersistExtractionAsync(job, version, extraction, ct);
 
         await db.KnowledgeVersions.IgnoreQueryFilters()
             .Where(v => v.WorkspaceId == job.WorkspaceId
@@ -371,6 +397,170 @@ internal sealed class IngestionStore(AppDbContext db, TimeProvider time) : IInge
         }
 
         await tx.CommitAsync(ct);
+    }
+
+    private async Task PersistExtractionAsync(ClaimedJob job, BuildingVersion version, CodeExtractionResult extraction, CancellationToken ct)
+    {
+        db.ChangeTracker.Clear();
+
+        var pathToFile = await db.Files.IgnoreQueryFilters().AsNoTracking()
+            .Where(f => f.WorkspaceId == job.WorkspaceId
+                        && f.RepositoryId == job.RepositoryId
+                        && f.ValidToVersion == null)
+            .ToDictionaryAsync(f => f.Path, f => f.Id, ct);
+
+        var extractedSymbolIds = extraction.Symbols.Select(s => s.Id).ToHashSet();
+        var skippedSymbols = 0;
+
+        foreach (var sym in extraction.Symbols.OrderBy(s => s.Id.Value))
+        {
+            if (!pathToFile.TryGetValue(sym.Evidence.Path, out var fileId))
+            {
+                skippedSymbols++;
+                continue;
+            }
+
+            var evidence = new SourceEvidence(
+                fileId,
+                sym.Evidence.CommitSha,
+                sym.Evidence.StartLine,
+                sym.Evidence.EndLine);
+
+            var exists = await db.Symbols.IgnoreQueryFilters().AsNoTracking().AnyAsync(s => s.Id == sym.Id, ct);
+            if (exists)
+            {
+                await db.Symbols.IgnoreQueryFilters()
+                    .Where(s => s.Id == sym.Id)
+                    .ExecuteUpdateAsync(
+                        s => s
+                            .SetProperty(x => x.Name, sym.Name)
+                            .SetProperty(x => x.QualifiedName, sym.QualifiedName)
+                            .SetProperty(x => x.Kind, sym.Kind)
+                            .SetProperty(x => x.Language, sym.Language)
+                            .SetProperty(x => x.ParentId, sym.ParentId)
+                            .SetProperty(x => x.Signature, sym.Signature)
+                            .SetProperty(x => x.Accessibility, sym.Accessibility)
+                            .SetProperty(x => x.Evidence, evidence)
+                            .SetProperty(x => x.ExtractionMethod, sym.ExtractionMethod)
+                            .SetProperty(x => x.AnalyzerVersion, sym.AnalyzerVersion)
+                            .SetProperty(x => x.ValidFromVersion, version.Number)
+                            .SetProperty(x => x.ValidToVersion, (int?)null)
+                            .SetProperty(x => x.FileId, fileId),
+                        ct);
+            }
+            else
+            {
+                db.Symbols.Add(new Symbol
+                {
+                    Id = sym.Id,
+                    WorkspaceId = job.WorkspaceId,
+                    RepositoryId = job.RepositoryId,
+                    FileId = fileId,
+                    Key = sym.Key,
+                    Name = sym.Name,
+                    QualifiedName = sym.QualifiedName,
+                    Kind = sym.Kind,
+                    Language = sym.Language,
+                    ParentId = sym.ParentId,
+                    Signature = sym.Signature,
+                    Accessibility = sym.Accessibility,
+                    Evidence = evidence,
+                    ExtractionMethod = sym.ExtractionMethod,
+                    AnalyzerVersion = sym.AnalyzerVersion,
+                    ValidFromVersion = version.Number,
+                    ValidToVersion = null,
+                });
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
+
+        await db.Symbols.IgnoreQueryFilters()
+            .Where(s => s.WorkspaceId == job.WorkspaceId
+                        && s.RepositoryId == job.RepositoryId
+                        && s.ValidToVersion == null
+                        && !extractedSymbolIds.Contains(s.Id))
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.ValidToVersion, version.Number), ct);
+
+        if (skippedSymbols > 0 && logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation(
+                "Skipped {SkippedSymbols} symbols without a current file row for repository {RepositoryId}",
+                skippedSymbols,
+                job.RepositoryId);
+        }
+
+        var extractedRelIds = extraction.Relationships.Select(r => r.Id).ToHashSet();
+        var skippedRels = 0;
+        foreach (var rel in extraction.Relationships.OrderBy(r => r.Id.Value))
+        {
+            if (!pathToFile.TryGetValue(rel.Evidence.Path, out var fileId))
+            {
+                skippedRels++;
+                continue;
+            }
+
+            var evidence = new SourceEvidence(fileId, rel.Evidence.CommitSha, rel.Evidence.StartLine, rel.Evidence.EndLine);
+            var exists = await db.Relationships.IgnoreQueryFilters().AsNoTracking().AnyAsync(r => r.Id == rel.Id, ct);
+            if (exists)
+            {
+                await db.Relationships.IgnoreQueryFilters()
+                    .Where(r => r.Id == rel.Id)
+                    .ExecuteUpdateAsync(
+                        r => r
+                            .SetProperty(x => x.Type, rel.Type)
+                            .SetProperty(x => x.TargetKind, rel.TargetSymbolId is null ? null : EntityKind.Symbol)
+                            .SetProperty(x => x.TargetId, rel.TargetSymbolId?.Value)
+                            .SetProperty(x => x.TargetExternalKey, rel.TargetExternalKey)
+                            .SetProperty(x => x.Origin, rel.Origin)
+                            .SetProperty(x => x.Confidence, rel.Confidence)
+                            .SetProperty(x => x.Evidence, evidence)
+                            .SetProperty(x => x.ExtractionMethod, rel.ExtractionMethod)
+                            .SetProperty(x => x.AnalyzerVersion, rel.AnalyzerVersion)
+                            .SetProperty(x => x.ValidFromVersion, version.Number)
+                            .SetProperty(x => x.ValidToVersion, (int?)null),
+                        ct);
+            }
+            else
+            {
+                db.Relationships.Add(new Relationship
+                {
+                    Id = rel.Id,
+                    WorkspaceId = job.WorkspaceId,
+                    RepositoryId = job.RepositoryId,
+                    SourceKind = EntityKind.Symbol,
+                    SourceId = rel.SourceId.Value,
+                    Type = rel.Type,
+                    TargetKind = rel.TargetSymbolId is null ? null : EntityKind.Symbol,
+                    TargetId = rel.TargetSymbolId?.Value,
+                    TargetExternalKey = rel.TargetExternalKey,
+                    Origin = rel.Origin,
+                    Confidence = rel.Confidence,
+                    Evidence = evidence,
+                    ExtractionMethod = rel.ExtractionMethod,
+                    AnalyzerVersion = rel.AnalyzerVersion,
+                    ValidFromVersion = version.Number,
+                    ValidToVersion = null,
+                });
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
+
+        await db.Relationships.IgnoreQueryFilters()
+            .Where(r => r.WorkspaceId == job.WorkspaceId
+                        && r.RepositoryId == job.RepositoryId
+                        && r.ValidToVersion == null
+                        && !extractedRelIds.Contains(r.Id))
+            .ExecuteUpdateAsync(r => r.SetProperty(x => x.ValidToVersion, version.Number), ct);
+
+        if (skippedRels > 0 && logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation(
+                "Skipped {SkippedRelationships} relationships without a current file row for repository {RepositoryId}",
+                skippedRels,
+                job.RepositoryId);
+        }
     }
 
     private static SourceFile NewFile(ClaimedJob job, BuildingVersion version, GitTreeEntry entry) =>

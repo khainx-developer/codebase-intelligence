@@ -11,7 +11,7 @@ public sealed class RegistrationApiTests(ApiFactory factory) : IClassFixture<Api
     [Fact]
     public async Task Workspace_create_and_conflict()
     {
-        using var client = factory.CreateClient();
+        using var client = factory.AdminClient();
         var name = "ws-" + Guid.NewGuid().ToString("N");
         var first = await client.PostAsJsonAsync("/workspaces", new { name }, Ct);
         Assert.Equal(HttpStatusCode.Created, first.StatusCode);
@@ -22,24 +22,21 @@ public sealed class RegistrationApiTests(ApiFactory factory) : IClassFixture<Api
     [Fact]
     public async Task Repository_registers_under_workspace_with_local_allow_list()
     {
-        using var client = factory.CreateClient();
-        var ws = await client.PostAsJsonAsync("/workspaces", new { name = "w-" + Guid.NewGuid().ToString("N") }, Ct);
-        var wsBody = await ws.Content.ReadFromJsonAsync<JsonElement>(Ct);
-        var workspaceId = ReadGuid(wsBody, "id");
-
+        var (wsId, key) = await factory.CreateWorkspaceWithKeyAsync(Ct);
+        using var client = factory.WithBearer(key);
         using var repo = new Support.GitFixtureRepo(factory.AllowedLocalRoot);
         var payload = new { name = "payments", location = repo.Path, defaultBranch = "main" };
-        var response = await client.PostAsJsonAsync($"/workspaces/{workspaceId}/repositories", payload, Ct);
+        var response = await client.PostAsJsonAsync($"/workspaces/{wsId}/repositories", payload, Ct);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
-        Assert.Equal(workspaceId, ReadGuid(body, "workspaceId"));
+        Assert.Equal(wsId, ApiFactory.ReadGuid(body, "workspaceId"));
     }
 
     [Fact]
     public async Task Repository_duplicate_name_in_same_workspace_returns_409()
     {
-        using var client = factory.CreateClient();
-        var wsId = await CreateWorkspaceAsync(client);
+        var (wsId, key) = await factory.CreateWorkspaceWithKeyAsync(Ct);
+        using var client = factory.WithBearer(key);
         using var repo = new Support.GitFixtureRepo(factory.AllowedLocalRoot);
         var payload = new { name = "dup", location = repo.Path, defaultBranch = "main" };
         await client.PostAsJsonAsync($"/workspaces/{wsId}/repositories", payload, Ct);
@@ -50,26 +47,26 @@ public sealed class RegistrationApiTests(ApiFactory factory) : IClassFixture<Api
     [Fact]
     public async Task Cross_workspace_repository_get_returns_404()
     {
-        using var client = factory.CreateClient();
-        var wsA = await CreateWorkspaceAsync(client);
-        var wsB = await CreateWorkspaceAsync(client);
+        var (wsA, keyA) = await factory.CreateWorkspaceWithKeyAsync(Ct);
+        var (wsB, keyB) = await factory.CreateWorkspaceWithKeyAsync(Ct);
+        using var clientA = factory.WithBearer(keyA);
         using var repo = new Support.GitFixtureRepo(factory.AllowedLocalRoot);
-        var created = await client.PostAsJsonAsync(
+        var created = await clientA.PostAsJsonAsync(
             $"/workspaces/{wsA}/repositories",
             new { name = "r", location = repo.Path, defaultBranch = "main" },
             Ct);
-        var createdBody = await created.Content.ReadFromJsonAsync<JsonElement>(Ct);
-        var repoId = ReadGuid(createdBody, "id");
+        var repoId = ApiFactory.ReadGuid(await created.Content.ReadFromJsonAsync<JsonElement>(Ct), "id");
 
-        var wrong = await client.GetAsync($"/workspaces/{wsB}/repositories/{repoId}", Ct);
+        using var clientB = factory.WithBearer(keyB);
+        var wrong = await clientB.GetAsync($"/workspaces/{wsB}/repositories/{repoId}", Ct);
         Assert.Equal(HttpStatusCode.NotFound, wrong.StatusCode);
     }
 
     [Fact]
     public async Task Enqueue_ingestion_returns_queued_job()
     {
-        using var client = factory.CreateClient();
-        var wsId = await CreateWorkspaceAsync(client);
+        var (wsId, key) = await factory.CreateWorkspaceWithKeyAsync(Ct);
+        using var client = factory.WithBearer(key);
         using var repo = new Support.GitFixtureRepo(factory.AllowedLocalRoot);
         repo.Write("a.cs", "class A {}");
         var sha = repo.Commit("c1");
@@ -77,8 +74,7 @@ public sealed class RegistrationApiTests(ApiFactory factory) : IClassFixture<Api
             $"/workspaces/{wsId}/repositories",
             new { name = "r", location = repo.Path, defaultBranch = "main" },
             Ct);
-        var regBody = await reg.Content.ReadFromJsonAsync<JsonElement>(Ct);
-        var repoId = ReadGuid(regBody, "id");
+        var repoId = ApiFactory.ReadGuid(await reg.Content.ReadFromJsonAsync<JsonElement>(Ct), "id");
 
         var enqueue = await client.PostAsJsonAsync(
             $"/workspaces/{wsId}/repositories/{repoId}/ingestions",
@@ -92,8 +88,8 @@ public sealed class RegistrationApiTests(ApiFactory factory) : IClassFixture<Api
     [Fact]
     public async Task Invalid_location_returns_400()
     {
-        using var client = factory.CreateClient();
-        var wsId = await CreateWorkspaceAsync(client);
+        var (wsId, key) = await factory.CreateWorkspaceWithKeyAsync(Ct);
+        using var client = factory.WithBearer(key);
         var response = await client.PostAsJsonAsync(
             $"/workspaces/{wsId}/repositories",
             new { name = "bad", location = "ext::sh", defaultBranch = "main" },
@@ -104,8 +100,8 @@ public sealed class RegistrationApiTests(ApiFactory factory) : IClassFixture<Api
     [Fact]
     public async Task Second_enqueue_while_active_returns_same_job()
     {
-        using var client = factory.CreateClient();
-        var wsId = await CreateWorkspaceAsync(client);
+        var (wsId, key) = await factory.CreateWorkspaceWithKeyAsync(Ct);
+        using var client = factory.WithBearer(key);
         using var repo = new Support.GitFixtureRepo(factory.AllowedLocalRoot);
         repo.Write("a.cs", "class A {}");
         var sha = repo.Commit("c1");
@@ -113,55 +109,39 @@ public sealed class RegistrationApiTests(ApiFactory factory) : IClassFixture<Api
             $"/workspaces/{wsId}/repositories",
             new { name = "r", location = repo.Path, defaultBranch = "main" },
             Ct);
-        var repoId = ReadGuid(await reg.Content.ReadFromJsonAsync<JsonElement>(Ct), "id");
+        var repoId = ApiFactory.ReadGuid(await reg.Content.ReadFromJsonAsync<JsonElement>(Ct), "id");
 
         var first = await client.PostAsJsonAsync(
             $"/workspaces/{wsId}/repositories/{repoId}/ingestions",
             new { commitSha = sha },
             Ct);
-        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
-        var firstId = ReadGuid(await first.Content.ReadFromJsonAsync<JsonElement>(Ct), "id");
+        var firstId = ApiFactory.ReadGuid(await first.Content.ReadFromJsonAsync<JsonElement>(Ct), "id");
 
         var second = await client.PostAsJsonAsync(
             $"/workspaces/{wsId}/repositories/{repoId}/ingestions",
             new { commitSha = sha },
             Ct);
         Assert.Equal(HttpStatusCode.OK, second.StatusCode);
-        var secondId = ReadGuid(await second.Content.ReadFromJsonAsync<JsonElement>(Ct), "id");
+        var secondId = ApiFactory.ReadGuid(await second.Content.ReadFromJsonAsync<JsonElement>(Ct), "id");
         Assert.Equal(firstId, secondId);
     }
 
     [Fact]
     public async Task Enqueue_malformed_sha_returns_400()
     {
-        using var client = factory.CreateClient();
-        var wsId = await CreateWorkspaceAsync(client);
+        var (wsId, key) = await factory.CreateWorkspaceWithKeyAsync(Ct);
+        using var client = factory.WithBearer(key);
         using var repo = new Support.GitFixtureRepo(factory.AllowedLocalRoot);
         var reg = await client.PostAsJsonAsync(
             $"/workspaces/{wsId}/repositories",
             new { name = "r", location = repo.Path, defaultBranch = "main" },
             Ct);
-        var repoId = ReadGuid(await reg.Content.ReadFromJsonAsync<JsonElement>(Ct), "id");
+        var repoId = ApiFactory.ReadGuid(await reg.Content.ReadFromJsonAsync<JsonElement>(Ct), "id");
 
         var response = await client.PostAsJsonAsync(
             $"/workspaces/{wsId}/repositories/{repoId}/ingestions",
             new { commitSha = "not-a-sha" },
             Ct);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-    }
-
-    private static async Task<Guid> CreateWorkspaceAsync(HttpClient client)
-    {
-        var ws = await client.PostAsJsonAsync("/workspaces", new { name = "w-" + Guid.NewGuid().ToString("N") }, TestContext.Current.CancellationToken);
-        var body = await ws.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
-        return ReadGuid(body, "id");
-    }
-
-    private static Guid ReadGuid(JsonElement parent, string name)
-    {
-        var el = parent.GetProperty(name);
-        return el.ValueKind == JsonValueKind.Object && el.TryGetProperty("value", out var nested)
-            ? nested.GetGuid()
-            : el.GetGuid();
     }
 }

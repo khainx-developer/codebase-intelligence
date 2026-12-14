@@ -15,7 +15,7 @@ M1.2 needs repository registration, git-backed file enumeration at a commit, and
 - API enqueues ingestion jobs; Worker polls. One active job per repository (partial unique index on `Queued`/`Running`). Retries: max 3 attempts (configurable), exponential backoff via `NextAttemptAt`.
 - Transient git/process errors requeue; missing commit, bad location, git missing, and batch unique violations are permanent (`IngestionPermanentException`).
 - Successful publish updates `KnowledgeVersion` to `Published` and `Repository.LastIndexedCommit` in one transaction. Target commit equal to `LastIndexedCommit` is a no-op.
-- **Known gap:** REST endpoints have no authentication until M1.5; workspace path scoping only.
+- API authentication: workspace API keys and admin bootstrap key (ADR [0017](0017-api-key-auth.md)).
 
 ## Consequences
 

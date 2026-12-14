@@ -1,3 +1,5 @@
+using CodebaseIntelligence.Analysis.DotNet;
+using CodebaseIntelligence.Analysis.TypeScript;
 using CodebaseIntelligence.Application.Abstractions;
 using CodebaseIntelligence.Application.Abstractions.Git;
 using CodebaseIntelligence.Application.Abstractions.Ingestion;
@@ -38,6 +40,7 @@ internal sealed record IngestionTestServices(
             ["Database:ConnectionString"] = postgresConnectionString,
             ["ArtifactStore:RootPath"] = Path.Combine(Path.GetTempPath(), "ci-art-" + Guid.NewGuid().ToString("N")),
             ["Git:MirrorRoot"] = mirror,
+            ["Git:WorkRoot"] = Path.Combine(Path.GetTempPath(), "ci-work-" + Guid.NewGuid().ToString("N")),
             ["Registration:AllowedLocalRoots:0"] = Path.GetPathRoot(fixturePath)!,
             ["Ingestion:BatchSize"] = (batchSize ?? 500).ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["Ingestion:MaxAttempts"] = (maxAttempts ?? 3).ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -61,6 +64,8 @@ internal sealed record IngestionTestServices(
             services.AddScoped<IIngestionStore, IngestionStore>();
         }
 
+        services.AddDotNetAnalysis();
+        services.AddTypeScriptAnalysis(config);
         services.AddIngestion(config);
 
         var gitOptions = config.GetSection("Git").Get<GitOptions>()!;

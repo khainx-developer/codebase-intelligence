@@ -3,15 +3,17 @@ using CodebaseIntelligence.Domain.Common;
 
 namespace CodebaseIntelligence.Api.Endpoints;
 
-/// <summary>Ingestion job enqueue and status. No authentication until M1.5.</summary>
+/// <summary>Ingestion job enqueue and status. Secured with workspace API keys.</summary>
 public static class IngestionEndpoints
 {
     public static IEndpointRouteBuilder MapIngestionEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapPost(
+        var group = app.MapGroup("").RequireAuthorization(Auth.ApiKeyAuth.WorkspacePolicy);
+
+        group.MapPost(
             "/workspaces/{workspaceId:guid}/repositories/{repositoryId:guid}/ingestions",
             EnqueueIngestion);
-        app.MapGet(
+        group.MapGet(
             "/workspaces/{workspaceId:guid}/repositories/{repositoryId:guid}/ingestions/{jobId:guid}",
             GetIngestionJob);
         return app;

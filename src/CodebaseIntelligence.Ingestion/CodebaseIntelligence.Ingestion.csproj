@@ -6,6 +6,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\CodebaseIntelligence.Analysis.Abstractions\CodebaseIntelligence.Analysis.Abstractions.csproj" />
     <ProjectReference Include="..\CodebaseIntelligence.Application\CodebaseIntelligence.Application.csproj" />
   </ItemGroup>
 

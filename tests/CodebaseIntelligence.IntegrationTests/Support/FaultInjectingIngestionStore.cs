@@ -1,3 +1,4 @@
+using CodebaseIntelligence.Analysis.Abstractions;
 using CodebaseIntelligence.Application.Abstractions.Git;
 using CodebaseIntelligence.Application.Abstractions.Ingestion;
 using CodebaseIntelligence.Domain.Common;
@@ -55,14 +56,17 @@ public sealed class FaultInjectingIngestionStore(IIngestionStore inner) : IInges
     public Task CloseMissingAsync(ClaimedJob job, BuildingVersion version, IReadOnlySet<string> presentPaths, CancellationToken ct) =>
         inner.CloseMissingAsync(job, version, presentPaths, ct);
 
-    public Task PublishAsync(ClaimedJob job, BuildingVersion version, CancellationToken ct)
+    public Task<bool> NeedsAnalysisAsync(ClaimedJob job, CancellationToken ct) =>
+        inner.NeedsAnalysisAsync(job, ct);
+
+    public Task PublishAsync(ClaimedJob job, BuildingVersion version, CodeExtractionResult extraction, CancellationToken ct)
     {
         if (ThrowTransientOnPublish)
         {
             throw new IOException("simulated transient publish failure");
         }
 
-        return inner.PublishAsync(job, version, ct);
+        return inner.PublishAsync(job, version, extraction, ct);
     }
 
     public Task RequeueAsync(ClaimedJob job, string errorMessage, DateTimeOffset nextAttemptAt, CancellationToken ct) =>

@@ -1,6 +1,11 @@
 using System.Text.Json.Serialization;
+using CodebaseIntelligence.Api.Auth;
 using CodebaseIntelligence.Api.Endpoints;
+using CodebaseIntelligence.Application.Abstractions.Access;
 using CodebaseIntelligence.Infrastructure;
+using CodebaseIntelligence.Infrastructure.Access;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using OpenTelemetry;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
@@ -9,8 +14,26 @@ using OpenTelemetry.Trace;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddAccessControl(builder.Configuration);
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+builder.Services.AddAuthentication(ApiKeyAuth.Scheme)
+    .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(ApiKeyAuth.Scheme, null);
+
+builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ApiKeyAuthorizationResultHandler>();
+builder.Services.AddSingleton<IAuthorizationHandler, WorkspaceAccessHandler>();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(ApiKeyAuth.AdminPolicy, policy =>
+        policy.RequireAssertion(ctx =>
+            string.Equals(
+                ctx.User.FindFirst(ApiKeyAuth.KindClaim)?.Value,
+                nameof(ApiKeyKind.Admin),
+                StringComparison.Ordinal)));
+    options.AddPolicy(ApiKeyAuth.WorkspacePolicy, policy =>
+        policy.AddRequirements(new WorkspaceAccessRequirement()));
+});
 
 builder.Services.AddOpenTelemetry()
     .ConfigureResource(r => r.AddService("CodebaseIntelligence.Api"))
@@ -24,13 +47,18 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOIN
 
 var app = builder.Build();
 
-app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
-app.MapHealthChecks("/health", new() { Predicate = check => check.Tags.Contains("ready") });
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseMiddleware<WorkspaceScopeMiddleware>();
+
+app.MapHealthChecks("/health/live", new() { Predicate = _ => false }).AllowAnonymous();
+app.MapHealthChecks("/health", new() { Predicate = check => check.Tags.Contains("ready") }).AllowAnonymous();
 
 app.MapRegistrationEndpoints();
+app.MapApiKeyEndpoints();
 app.MapIngestionEndpoints();
+app.MapQueryEndpoints();
 
 app.Run();
 
 public partial class Program;
-

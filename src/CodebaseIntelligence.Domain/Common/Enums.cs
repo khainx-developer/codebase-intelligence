@@ -98,5 +98,6 @@ public enum IngestionPhase
     Enumerating,
     Upserting,
     Closing,
+    Analyzing,
     Publishing,
 }

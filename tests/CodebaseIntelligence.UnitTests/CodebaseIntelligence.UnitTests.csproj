@@ -20,6 +20,7 @@
     <ProjectReference Include="..\..\src\CodebaseIntelligence.Analysis.Abstractions\CodebaseIntelligence.Analysis.Abstractions.csproj" />
     <ProjectReference Include="..\..\src\CodebaseIntelligence.Analysis.DotNet\CodebaseIntelligence.Analysis.DotNet.csproj" />
     <ProjectReference Include="..\..\src\CodebaseIntelligence.Analysis.TypeScript\CodebaseIntelligence.Analysis.TypeScript.csproj" />
+    <ProjectReference Include="..\..\src\CodebaseIntelligence.Api\CodebaseIntelligence.Api.csproj" />
     <ProjectReference Include="..\..\src\CodebaseIntelligence.Infrastructure\CodebaseIntelligence.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\CodebaseIntelligence.Ingestion\CodebaseIntelligence.Ingestion.csproj" />
   </ItemGroup>

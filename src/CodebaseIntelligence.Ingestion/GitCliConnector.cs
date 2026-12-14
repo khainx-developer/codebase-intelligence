@@ -182,6 +182,58 @@ public sealed class GitCliConnector(IOptions<GitOptions> gitOptions) : IGitConne
         return new GitTreeListing(included, excluded);
     }
 
+    public async Task<IGitCheckout> CheckoutAsync(RepositoryId repository, string commitSha, CancellationToken ct)
+    {
+        var options = gitOptions.Value;
+        Directory.CreateDirectory(options.WorkRoot);
+        var workDir = Path.Combine(options.WorkRoot, $"{repository}-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(workDir);
+        var mirrorPath = MirrorPath(repository);
+
+        var archive = await RunGitWithInputAsync(
+            options,
+            input: null,
+            args =>
+            {
+                args.Add("--git-dir");
+                args.Add(mirrorPath);
+                args.Add("archive");
+                args.Add("--format=tar");
+                args.Add(commitSha);
+            },
+            binaryOutput: true,
+            ct);
+
+        await ExtractTarArchive(archive, workDir, ct);
+        return new GitCheckout(workDir);
+    }
+
+    private static async Task ExtractTarArchive(byte[] archive, string destination, CancellationToken ct)
+    {
+        var tarPath = Path.Combine(destination, ".archive.tar");
+        await File.WriteAllBytesAsync(tarPath, archive, ct);
+        using var process = new Process();
+        process.StartInfo.FileName = "tar";
+        process.StartInfo.ArgumentList.Add("xf");
+        process.StartInfo.ArgumentList.Add(tarPath);
+        process.StartInfo.ArgumentList.Add("-C");
+        process.StartInfo.ArgumentList.Add(destination);
+        process.StartInfo.UseShellExecute = false;
+        process.StartInfo.CreateNoWindow = true;
+        if (!process.Start())
+        {
+            throw new IngestionPermanentException("Failed to start tar process for checkout.");
+        }
+
+        await process.WaitForExitAsync(ct);
+        if (process.ExitCode != 0)
+        {
+            throw new IngestionPermanentException($"tar extraction failed with exit code {process.ExitCode}.");
+        }
+
+        File.Delete(tarPath);
+    }
+
     private static async Task<HashSet<string>> DetectBinaryBlobsAsync(
         GitOptions options,
         string mirrorPath,
@@ -509,4 +561,19 @@ public sealed class GitCliConnector(IOptions<GitOptions> gitOptions) : IGitConne
     }
 
     internal readonly record struct LsTreeRecord(string Mode, string Type, string BlobSha, long Size, string Path);
+
+    private sealed class GitCheckout(string rootPath) : IGitCheckout
+    {
+        public string RootPath { get; } = rootPath;
+
+        public ValueTask DisposeAsync()
+        {
+            if (Directory.Exists(RootPath))
+            {
+                Directory.Delete(RootPath, recursive: true);
+            }
+
+            return ValueTask.CompletedTask;
+        }
+    }
 }

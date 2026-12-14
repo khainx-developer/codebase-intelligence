@@ -48,6 +48,13 @@ public sealed class IngestionPipelineTests(PostgresFixture postgres)
     public async Task Second_run_for_same_commit_is_no_op()
     {
         using var fixture = new Support.GitFixtureRepo();
+        fixture.Write(
+            "App.csproj",
+            """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
+            </Project>
+            """);
         fixture.Write("src/a.cs", "class A {}");
         var sha = fixture.Commit("init");
 
@@ -55,6 +62,7 @@ public sealed class IngestionPipelineTests(PostgresFixture postgres)
         var (workspaceId, repositoryId) = await SeedRepositoryAsync(host, fixture.Path);
 
         await RunToSuccessAsync(host, workspaceId, repositoryId, sha);
+        Assert.True(await host.Db.Symbols.AnyAsync(s => s.RepositoryId == repositoryId && s.ValidToVersion == null, Ct));
 
         await EnqueueJobAsync(host.Db, workspaceId, repositoryId, sha);
         var claimed = await host.Store.ClaimNextAsync(TimeSpan.FromMinutes(1), 3, Ct);
