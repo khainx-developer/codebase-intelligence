@@ -2,7 +2,7 @@
 
 Derived from [codebase-intelligence-platform-architecture.md](../codebase-intelligence-platform-architecture.md). Platform: .NET 10, modular monolith, PostgreSQL.
 
-**Current focus:** M1.4 TypeScript analyzer (M1.3 done; M1.2 done per ADR [0007](decisions/0007-file-id-per-version-span.md) and [0008](decisions/0008-git-cli-connector-and-ingestion.md); M0 leftovers: structured logging config, Worker telemetry)
+**Current focus:** M1.5 Query API (M1.4 done per ADRs [0010](decisions/0010-typescript-extraction-keys.md)–[0016](decisions/0016-typescript-json-contract-and-schema.md); M1.3 done; M1.2 done per ADR [0007](decisions/0007-file-id-per-version-span.md) and [0008](decisions/0008-git-cli-connector-and-ingestion.md); M0 leftovers: structured logging config, Worker telemetry)
 
 Strategy: vertical slices. The first target is the architecture doc's section 20 slice: two repos indexed, symbol search and dependency lookup exposed via API and MCP, tested with a real agent.
 
@@ -51,10 +51,10 @@ Goal: empty but correct skeleton that builds, tests, and runs Postgres locally.
 - [x] Fixture-based tests, determinism test
 
 ### M1.4 TypeScript analyzer
-- [ ] `tools/typescript-analyzer` Node tool emitting the same JSON contract
-- [ ] .NET adapter that runs it as a bounded child process, validates output
-- [ ] Extract modules, functions, classes, imports/exports, resolvable calls
-- [ ] Fixture tests
+- [x] `tools/typescript-analyzer` Node tool emitting the same JSON contract
+- [x] .NET adapter that runs it as a bounded child process, validates output
+- [x] Extract modules, functions, classes, imports/exports, resolvable calls
+- [x] Fixture tests
 
 ### M1.5 Query API
 - [ ] Exact symbol search + FTS search with scope filters

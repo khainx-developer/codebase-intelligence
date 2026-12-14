@@ -8,6 +8,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/typescript-analyzer/package-lock.json
+      - run: npm ci
+        working-directory: tools/typescript-analyzer
       - uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json

@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/CodebaseIntelligence.Analysis.Abstractions/CodebaseIntelligence.Analysis.Abstractions.csproj" />
     <Project Path="src/CodebaseIntelligence.Analysis.DotNet/CodebaseIntelligence.Analysis.DotNet.csproj" />
+    <Project Path="src/CodebaseIntelligence.Analysis.TypeScript/CodebaseIntelligence.Analysis.TypeScript.csproj" />
     <Project Path="src/CodebaseIntelligence.Api/CodebaseIntelligence.Api.csproj" />
     <Project Path="src/CodebaseIntelligence.Application/CodebaseIntelligence.Application.csproj" />
     <Project Path="src/CodebaseIntelligence.Domain/CodebaseIntelligence.Domain.csproj" />

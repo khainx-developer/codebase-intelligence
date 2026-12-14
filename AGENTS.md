@@ -33,11 +33,16 @@ docs/       plan.md, decisions/
 ## Commands
 
 ```
+npm ci --prefix tools/typescript-analyzer   # Node 22+ required before .NET tests that run the TS analyzer
 dotnet build CodebaseIntelligence.slnx
 dotnet test --solution CodebaseIntelligence.slnx   # Microsoft.Testing.Platform runner (global.json)
 dotnet format CodebaseIntelligence.slnx --verify-no-changes
 docker compose up -d postgres      # local Postgres with pgvector
 ```
+
+For `tools/typescript-analyzer`, use Node.js 22 or later, run `npm ci` (never hand-edit `package-lock.json`), and run `npm test` in that directory when changing the Node tool.
+
+`dotnet test` **fails** (it does not skip) when Node 22+ or `tools/typescript-analyzer/node_modules` is missing; run `npm ci --prefix tools/typescript-analyzer`.
 
 Always build and run relevant tests before declaring work done. If a command cannot run, say so; do not claim success.
 
