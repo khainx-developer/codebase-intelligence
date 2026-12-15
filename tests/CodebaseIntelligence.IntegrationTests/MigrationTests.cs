@@ -1,3 +1,4 @@
+using CodebaseIntelligence.Domain.Access;
 using CodebaseIntelligence.Domain.Common;
 using CodebaseIntelligence.Domain.Knowledge;
 using CodebaseIntelligence.Infrastructure.Persistence;
@@ -103,6 +104,44 @@ public sealed class MigrationTests : IAsyncLifetime
 
         await ctx.Database.MigrateAsync(Ct);
         Assert.True(await ctx.Database.SqlQuery<bool>($"SELECT to_regclass('public.api_keys') IS NOT NULL AS \"Value\"").SingleAsync(Ct));
+    }
+
+    [Fact]
+    public async Task ToolCallAudit_table_exists_and_cascades_with_workspace()
+    {
+        await using var ctx = CreateContext();
+        await ctx.Database.MigrateAsync(Ct);
+        Assert.True(await ctx.Database.SqlQuery<bool>($"SELECT to_regclass('public.tool_call_audit') IS NOT NULL AS \"Value\"").SingleAsync(Ct));
+
+        var workspace = new Workspace
+        {
+            Id = WorkspaceId.New(),
+            Name = "audit-" + Guid.NewGuid().ToString("N"),
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+        ctx.Workspaces.Add(workspace);
+        await ctx.SaveChangesAsync(Ct);
+
+        var audit = new ToolCallAudit
+        {
+            Id = ToolCallAuditId.New(),
+            WorkspaceId = workspace.Id,
+            ApiKeyId = ApiKeyId.New(),
+            ToolName = "search_code",
+            Outcome = ToolCallOutcome.Ok,
+            ArgumentsJson = "{}",
+            DurationMs = 1,
+            OccurredAt = DateTimeOffset.UtcNow,
+        };
+        ctx.ToolCallAudits.Add(audit);
+        await ctx.SaveChangesAsync(Ct);
+
+        var loaded = await ctx.ToolCallAudits.AsNoTracking().SingleAsync(a => a.Id == audit.Id, Ct);
+        Assert.Equal("search_code", loaded.ToolName);
+
+        ctx.Workspaces.Remove(workspace);
+        await ctx.SaveChangesAsync(Ct);
+        Assert.False(await ctx.ToolCallAudits.AnyAsync(a => a.Id == audit.Id, Ct));
     }
 
     private AppDbContext CreateContext() =>

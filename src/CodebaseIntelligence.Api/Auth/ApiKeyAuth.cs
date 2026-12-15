@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using CodebaseIntelligence.Application.Abstractions.Access;
+using CodebaseIntelligence.Domain.Common;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
@@ -15,6 +16,7 @@ public static class ApiKeyAuth
     public const string WorkspaceClaim = "ci:workspace";
     public const string AdminPolicy = "Admin";
     public const string WorkspacePolicy = "Workspace";
+    public const string McpPolicy = "McpCaller";
 }
 
 public sealed class ApiKeyAuthenticationHandler(
@@ -111,6 +113,43 @@ public sealed class ApiKeyAuthorizationResultHandler : IAuthorizationMiddlewareR
         }
 
         await _default.HandleAsync(next, context, policy, authorizeResult);
+    }
+}
+
+internal sealed class HttpCallerContext(IHttpContextAccessor http) : ICallerContext
+{
+    public CallerIdentity? Current
+    {
+        get
+        {
+            var user = http.HttpContext?.User;
+            if (user is null || user.Identity?.IsAuthenticated != true)
+            {
+                return null;
+            }
+
+            var kindText = user.FindFirst(ApiKeyAuth.KindClaim)?.Value;
+            if (!Enum.TryParse<ApiKeyKind>(kindText, ignoreCase: false, out var kind))
+            {
+                return null;
+            }
+
+            WorkspaceId? workspaceId = null;
+            if (user.FindFirst(ApiKeyAuth.WorkspaceClaim)?.Value is { } wsText
+                && Guid.TryParse(wsText, out var wsGuid))
+            {
+                workspaceId = new WorkspaceId(wsGuid);
+            }
+
+            ApiKeyId? keyId = null;
+            if (user.FindFirst(ClaimTypes.NameIdentifier)?.Value is { } keyText
+                && Guid.TryParse(keyText, out var keyGuid))
+            {
+                keyId = new ApiKeyId(keyGuid);
+            }
+
+            return new CallerIdentity(kind, workspaceId, keyId);
+        }
     }
 }
 

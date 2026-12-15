@@ -11,6 +11,7 @@
   <ItemGroup>
     <PackageReference Include="coverlet.collector" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="ModelContextProtocol" />
     <PackageReference Include="Microsoft.Extensions.Configuration" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Microsoft.Extensions.Logging" />
@@ -22,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\CodebaseIntelligence.Api\CodebaseIntelligence.Api.csproj" />
+    <ProjectReference Include="..\..\src\CodebaseIntelligence.Mcp\CodebaseIntelligence.Mcp.csproj" />
     <ProjectReference Include="..\..\src\CodebaseIntelligence.Infrastructure\CodebaseIntelligence.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\CodebaseIntelligence.Application\CodebaseIntelligence.Application.csproj" />
     <ProjectReference Include="..\..\src\CodebaseIntelligence.Ingestion\CodebaseIntelligence.Ingestion.csproj" />

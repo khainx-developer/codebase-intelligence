@@ -1,3 +1,4 @@
+using CodebaseIntelligence.Application.Abstractions.Query;
 using CodebaseIntelligence.Domain.Common;
 
 namespace CodebaseIntelligence.Application.Abstractions.Registration;
@@ -23,6 +24,8 @@ public sealed record RepositoryDto(
     string DefaultBranch,
     string? LastIndexedCommit,
     DateTimeOffset CreatedAt);
+
+public sealed record RepositorySummaryDto(RepositoryId Id, string Name, string DefaultBranch, string? LastIndexedCommit);
 
 public sealed record IngestionJobDto(
     IngestionJobId Id,
@@ -53,6 +56,8 @@ public interface IRepositoryService
         CancellationToken ct);
 
     Task<ServiceResult<RepositoryDto>> GetAsync(WorkspaceId workspace, RepositoryId id, CancellationToken ct);
+
+    Task<ServiceResult<Page<RepositorySummaryDto>>> ListAsync(WorkspaceId workspace, CancellationToken ct);
 }
 
 public interface IIngestionService
