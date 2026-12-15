@@ -181,6 +181,35 @@ public sealed class ChunkIndexingTests(PostgresFixture postgres)
                     Ct));
     }
 
+    [Fact]
+    public async Task Symbol_removed_then_restored_reopens_its_chunk_without_duplicate_key()
+    {
+        using var fixture = new GitFixtureRepo();
+        SemanticFixtures.WritePaymentsRepository(fixture);
+        var sha1 = fixture.Commit("v1");
+        await using var host = KnowledgeTestServices.Create(postgres.ConnectionString, fixture.Path);
+        var (ws, repoId) = await KnowledgeTestServices.SeedWorkspaceAndRepoAsync(host, fixture.Path, Ct);
+        await KnowledgeTestServices.RunIngestionSuccessAsync(host, ws, repoId, sha1, Ct);
+        await host.IndexPendingRepositoriesAsync(Ct);
+
+        fixture.Write("LatePaymentPricing.cs", string.Empty);
+        var sha2 = fixture.Commit("v2 removes the symbol");
+        await KnowledgeTestServices.RunIngestionSuccessAsync(host, ws, repoId, sha2, Ct);
+        await host.IndexPendingRepositoriesAsync(Ct);
+
+        SemanticFixtures.WritePaymentsRepository(fixture);
+        var sha3 = fixture.Commit("v3 restores the symbol");
+        await KnowledgeTestServices.RunIngestionSuccessAsync(host, ws, repoId, sha3, Ct);
+        await host.IndexPendingRepositoriesAsync(Ct);
+
+        var reopened = await host.Db.SourceChunks.IgnoreQueryFilters()
+            .Where(c => c.RepositoryId == repoId && c.Path == "LatePaymentPricing.cs" && c.ValidToVersion == null)
+            .Select(c => c.CommitSha)
+            .ToListAsync(Ct);
+        Assert.NotEmpty(reopened);
+        Assert.All(reopened, sha => Assert.Equal(sha3, sha));
+    }
+
     private static async Task<string> LatePaymentChunkHashAsync(KnowledgeTestServices host, RepositoryId repoId, CancellationToken ct)
     {
         var chunk = await FindLatePaymentChunkAsync(host, repoId, ct);

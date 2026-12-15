@@ -67,22 +67,33 @@ internal sealed class KnowledgeIndexStore(AppDbContext db, TimeProvider time) : 
 
     public async Task UpsertChunksAsync(RepositoryId repo, long version, IReadOnlyList<SourceChunk> chunks, CancellationToken ct)
     {
-        var existing = await db.SourceChunks.IgnoreQueryFilters()
+        // Chunk IDs are deterministic across versions, so a chunk that was closed and is produced again
+        // already has a primary key in the table. It must be reopened, not inserted a second time.
+        var incomingIds = chunks.Select(c => c.Id).ToList();
+        var openRows = await db.SourceChunks.IgnoreQueryFilters()
             .Where(c => c.RepositoryId == repo && c.ValidToVersion == null)
             .ToListAsync(ct);
-        var incomingIds = chunks.Select(c => c.Id).ToHashSet();
-        foreach (var row in existing.Where(e => !incomingIds.Contains(e.Id)))
+        var closedMatches = await db.SourceChunks.IgnoreQueryFilters()
+            .Where(c => c.RepositoryId == repo && c.ValidToVersion != null && incomingIds.Contains(c.Id))
+            .ToListAsync(ct);
+        var existing = openRows.Concat(closedMatches).ToDictionary(e => e.Id);
+        var incoming = incomingIds.ToHashSet();
+        foreach (var row in openRows.Where(e => !incoming.Contains(e.Id)))
         {
             row.ValidToVersion = version;
         }
 
         foreach (var chunk in chunks)
         {
-            var row = existing.FirstOrDefault(e => e.Id == chunk.Id);
-            if (row is null)
+            if (!existing.TryGetValue(chunk.Id, out var row))
             {
                 db.SourceChunks.Add(chunk);
                 continue;
+            }
+
+            if (row.ValidToVersion is not null)
+            {
+                row.ValidFromVersion = version;
             }
 
             row.SymbolId = chunk.SymbolId;

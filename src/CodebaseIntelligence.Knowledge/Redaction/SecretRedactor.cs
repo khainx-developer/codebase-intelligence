@@ -8,16 +8,16 @@ internal sealed partial class SecretRedactor : ISecretRedactor
     [GeneratedRegex(@"(?i)\b(api[_-]?key|apikey)\s*[:=]\s*['""]?[a-z0-9\-_]{8,}['""]?", RegexOptions.CultureInvariant)]
     private static partial Regex ApiKeyPattern();
 
-    [GeneratedRegex(@"-----BEGIN (?:[^-]+ )?PRIVATE KEY-----[\s\S]*?-----END (?:[^-]+ )?PRIVATE KEY-----", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"-----BEGIN (?:[^-]+ )?PRIVATE KEY(?: BLOCK)?-----[\s\S]*?-----END (?:[^-]+ )?PRIVATE KEY(?: BLOCK)?-----", RegexOptions.CultureInvariant)]
     private static partial Regex PemPrivateKeyPattern();
 
     [GeneratedRegex(@"(?i)(Password|Pwd)\s*=\s*[^;""'\s]+", RegexOptions.CultureInvariant)]
     private static partial Regex ConnectionStringPasswordPattern();
 
-    [GeneratedRegex(@"-----BEGIN (?:[^-]+ )?PRIVATE KEY-----", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"-----BEGIN (?:[^-]+ )?PRIVATE KEY(?: BLOCK)?-----", RegexOptions.CultureInvariant)]
     private static partial Regex PemBeginLine();
 
-    [GeneratedRegex(@"-----END (?:[^-]+ )?PRIVATE KEY-----", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"-----END (?:[^-]+ )?PRIVATE KEY(?: BLOCK)?-----", RegexOptions.CultureInvariant)]
     private static partial Regex PemEndLine();
 
     public string Redact(string text)

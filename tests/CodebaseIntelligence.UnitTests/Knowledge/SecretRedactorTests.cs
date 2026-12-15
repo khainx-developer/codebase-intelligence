@@ -25,6 +25,21 @@ public sealed class SecretRedactorTests
     }
 
     [Fact]
+    public void RedactLines_masks_pgp_private_key_block()
+    {
+        string[] lines =
+        [
+            "-----BEGIN PGP PRIVATE KEY BLOCK-----",
+            "lQPGBBODYLINE",
+            "-----END PGP PRIVATE KEY BLOCK-----",
+        ];
+
+        var result = _redactor.RedactLines(lines);
+
+        Assert.All(result, line => Assert.DoesNotContain("BODYLINE", line, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void RedactLines_masks_pkcs8_private_key_without_key_type_word()
     {
         string[] lines = ["-----BEGIN PRIVATE KEY-----", "MIIEPKCS8BODY", "-----END PRIVATE KEY-----"];
