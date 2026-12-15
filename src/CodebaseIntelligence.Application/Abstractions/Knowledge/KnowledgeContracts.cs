@@ -15,7 +15,8 @@ public sealed record ChunkableSymbol(
     string CommitSha,
     int StartLine,
     int EndLine,
-    string FileContentHash);
+    string FileContentHash,
+    SourceLanguage Language = SourceLanguage.Unknown);
 
 public sealed record ChunkableFile(
     FileId Id,

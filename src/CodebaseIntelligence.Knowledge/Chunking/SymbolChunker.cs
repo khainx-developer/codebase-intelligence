@@ -72,7 +72,7 @@ public static class SymbolChunker
                     SymbolId = sym.Id,
                     FileId = sym.FileId,
                     Path = sym.Path,
-                    Language = sym.Kind.ToString(),
+                    Language = sym.Language.ToString(),
                     HeadingPath = null,
                     PartIndex = part.PartIndex,
                     StartLine = part.StartLine,

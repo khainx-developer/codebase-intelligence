@@ -76,6 +76,39 @@ public sealed class ChunkIndexingTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Changed_symbol_chunk_takes_the_commit_sha_it_was_indexed_at()
+    {
+        using var fixture = new GitFixtureRepo();
+        SemanticFixtures.WritePaymentsRepository(fixture);
+        var sha1 = fixture.Commit("v1");
+        await using var host = KnowledgeTestServices.Create(postgres.ConnectionString, fixture.Path);
+        var (ws, repoId) = await KnowledgeTestServices.SeedWorkspaceAndRepoAsync(host, fixture.Path, Ct);
+        await KnowledgeTestServices.RunIngestionSuccessAsync(host, ws, repoId, sha1, Ct);
+        await host.IndexPendingRepositoriesAsync(Ct);
+
+        fixture.Write(
+            "LatePaymentPricing.cs",
+            """
+            namespace Payments;
+            // an added header comment shifts every line of the class down
+            public static class LatePaymentPricing {
+              public static void ApplyLatePaymentPenalty() {
+              }
+            }
+            """);
+        var sha2 = fixture.Commit("v2 shifts lines");
+        await KnowledgeTestServices.RunIngestionSuccessAsync(host, ws, repoId, sha2, Ct);
+        await host.IndexPendingRepositoriesAsync(Ct);
+
+        var shas = await host.Db.SourceChunks.IgnoreQueryFilters()
+            .Where(c => c.RepositoryId == repoId && c.Path == "LatePaymentPricing.cs" && c.ValidToVersion == null)
+            .Select(c => c.CommitSha)
+            .ToListAsync(Ct);
+        Assert.NotEmpty(shas);
+        Assert.All(shas, sha => Assert.Equal(sha2, sha));
+    }
+
+    [Fact]
     public async Task Changed_file_updates_chunk_and_embedding_without_stale_row()
     {
         using var fixture = new GitFixtureRepo();

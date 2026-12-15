@@ -18,9 +18,9 @@ internal sealed class ChunkSearchStore(AppDbContext db) : IChunkSearchStore
         var hasRepo = scope.Repository is not null;
         var repoId = scope.Repository?.Value ?? Guid.Empty;
         var hasKind = !string.IsNullOrEmpty(scope.Kind);
-        var kind = scope.Kind ?? string.Empty;
+        var kind = ParseSymbolKind(scope.Kind);
         var hasLang = !string.IsNullOrEmpty(scope.Language);
-        var lang = scope.Language ?? string.Empty;
+        var lang = ParseLanguage(scope.Language);
 
         var rows = await db.Database.SqlQuery<ChunkRankRow>(
             $"""
@@ -43,7 +43,7 @@ internal sealed class ChunkSearchStore(AppDbContext db) : IChunkSearchStore
                AND (c."ValidToVersion" IS NULL OR c."ValidToVersion" > kv."Number")
                AND c."SearchVector" @@ to_tsquery('simple', {orQuery})
                AND ({!hasRepo} OR c."RepositoryId" = {repoId})
-               AND ({!hasKind} OR c."Kind" = {kind})
+               AND ({!hasKind} OR EXISTS (SELECT 1 FROM symbols s WHERE s."Id" = c."SymbolId" AND s."Kind" = {kind}))
                AND ({!hasLang} OR c."Language" = {lang})
              ORDER BY "Rank" DESC, c."Id"
              LIMIT {limit}
@@ -76,9 +76,9 @@ internal sealed class ChunkSearchStore(AppDbContext db) : IChunkSearchStore
         var hasRepo = scope.Repository is not null;
         var repoId = scope.Repository?.Value ?? Guid.Empty;
         var hasKind = !string.IsNullOrEmpty(scope.Kind);
-        var kind = scope.Kind ?? string.Empty;
+        var kind = ParseSymbolKind(scope.Kind);
         var hasLang = !string.IsNullOrEmpty(scope.Language);
-        var lang = scope.Language ?? string.Empty;
+        var lang = ParseLanguage(scope.Language);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.Database.ExecuteSqlRawAsync("SET LOCAL hnsw.ef_search = 100", ct);
@@ -106,7 +106,7 @@ internal sealed class ChunkSearchStore(AppDbContext db) : IChunkSearchStore
                AND c."ValidFromVersion" <= kv."Number"
                AND (c."ValidToVersion" IS NULL OR c."ValidToVersion" > kv."Number")
                AND ({!hasRepo} OR c."RepositoryId" = {repoId})
-               AND ({!hasKind} OR c."Kind" = {kind})
+               AND ({!hasKind} OR EXISTS (SELECT 1 FROM symbols s WHERE s."Id" = c."SymbolId" AND s."Kind" = {kind}))
                AND ({!hasLang} OR c."Language" = {lang})
                AND (1 - (e."Embedding" <=> CAST({literal} AS vector))) >= {minSimilarity}
              ORDER BY e."Embedding" <=> CAST({literal} AS vector)
@@ -127,6 +127,14 @@ internal sealed class ChunkSearchStore(AppDbContext db) : IChunkSearchStore
             r.KnowledgeVersion,
             r.Rank)).ToList();
     }
+
+    // Enums are stored as their names (Conventions.cs), so filters compare canonical enum names.
+    // An unrecognised value matches nothing, so the filter cannot silently widen to all results.
+    private static string ParseSymbolKind(string? value) =>
+        Enum.TryParse<SymbolKind>(value, ignoreCase: true, out var kind) ? kind.ToString() : "unrecognised";
+
+    private static string ParseLanguage(string? value) =>
+        Enum.TryParse<SourceLanguage>(value, ignoreCase: true, out var language) ? language.ToString() : "unrecognised";
 
     private static string ToVectorLiteral(float[] vector)
     {

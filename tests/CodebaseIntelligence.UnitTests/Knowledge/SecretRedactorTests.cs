@@ -15,6 +15,26 @@ public sealed class SecretRedactorTests
     }
 
     [Fact]
+    public void Redact_pkcs8_private_key_without_key_type_word()
+    {
+        var pem = "-----BEGIN PRIVATE KEY-----\nMIIEPKCS8BODY\n-----END PRIVATE KEY-----";
+
+        var result = _redactor.Redact(pem);
+
+        Assert.DoesNotContain("MIIEPKCS8BODY", result, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RedactLines_masks_pkcs8_private_key_without_key_type_word()
+    {
+        string[] lines = ["-----BEGIN PRIVATE KEY-----", "MIIEPKCS8BODY", "-----END PRIVATE KEY-----"];
+
+        var result = _redactor.RedactLines(lines);
+
+        Assert.All(result, line => Assert.DoesNotContain("MIIEPKCS8BODY", line, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void RedactLines_masks_every_line_of_a_pem_block_and_keeps_line_count()
     {
         string[] lines =

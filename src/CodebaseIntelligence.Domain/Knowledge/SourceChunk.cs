@@ -8,15 +8,15 @@ public sealed class SourceChunk
     public required WorkspaceId WorkspaceId { get; init; }
     public required RepositoryId RepositoryId { get; init; }
     public required ChunkKind Kind { get; init; }
-    public SymbolId? SymbolId { get; init; }
-    public required FileId FileId { get; init; }
-    public required string Path { get; init; }
-    public string? Language { get; init; }
+    public SymbolId? SymbolId { get; set; }
+    public required FileId FileId { get; set; }
+    public required string Path { get; set; }
+    public string? Language { get; set; }
     public string? HeadingPath { get; set; }
     public required int PartIndex { get; set; }
     public required int StartLine { get; set; }
     public required int EndLine { get; set; }
-    public required string CommitSha { get; init; }
+    public required string CommitSha { get; set; }
     public required string Text { get; set; }
     public required string ContentHash { get; set; }
     public required int TokenEstimate { get; set; }

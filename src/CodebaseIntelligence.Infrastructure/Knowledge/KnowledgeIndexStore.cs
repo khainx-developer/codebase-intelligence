@@ -49,7 +49,8 @@ internal sealed class KnowledgeIndexStore(AppDbContext db, TimeProvider time) : 
             r.s.Evidence.CommitSha,
             r.s.Evidence.StartLine,
             r.s.Evidence.EndLine,
-            r.f.ContentHash)).ToList();
+            r.f.ContentHash,
+            r.f.Language)).ToList();
     }
 
     public async Task<IReadOnlyList<ChunkableFile>> GetMarkdownFilesAsync(RepositoryId repo, long publishedVersion, CancellationToken ct)
@@ -84,6 +85,11 @@ internal sealed class KnowledgeIndexStore(AppDbContext db, TimeProvider time) : 
                 continue;
             }
 
+            row.SymbolId = chunk.SymbolId;
+            row.FileId = chunk.FileId;
+            row.Path = chunk.Path;
+            row.Language = chunk.Language;
+            row.CommitSha = chunk.CommitSha;
             row.Text = chunk.Text;
             row.ContentHash = chunk.ContentHash;
             row.TokenEstimate = chunk.TokenEstimate;

@@ -69,6 +69,26 @@ public sealed class HybridRetrievalTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Kind_and_language_filters_match_symbol_kind_and_source_language()
+    {
+        using var fixture = new GitFixtureRepo();
+        SemanticFixtures.WritePaymentsRepository(fixture);
+        var sha = fixture.Commit("init");
+        await using var host = KnowledgeTestServices.Create(postgres.ConnectionString, fixture.Path);
+        var (ws, repoId) = await KnowledgeTestServices.SeedWorkspaceAndRepoAsync(host, fixture.Path, Ct);
+        await KnowledgeTestServices.RunIngestionSuccessAsync(host, ws, repoId, sha, Ct);
+        await host.IndexPendingRepositoriesAsync(Ct);
+
+        var store = host.Scope.ServiceProvider.GetRequiredService<IChunkSearchStore>();
+        const string query = "latepaymentpricing";
+
+        var csharpClass = await store.SearchFtsAsync(ws, new ChunkScope(null, "Class", "CSharp"), query, 10, Ct);
+        Assert.NotEmpty(csharpClass);
+        Assert.Empty(await store.SearchFtsAsync(ws, new ChunkScope(null, "Class", "TypeScript"), query, 10, Ct));
+        Assert.Empty(await store.SearchFtsAsync(ws, new ChunkScope(null, "Interface", null), query, 10, Ct));
+    }
+
+    [Fact]
     public async Task Graph_expansion_adds_related_symbols_with_depth_cap()
     {
         using var fixture = new GitFixtureRepo();
