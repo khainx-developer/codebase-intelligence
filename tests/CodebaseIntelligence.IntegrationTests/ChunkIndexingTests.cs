@@ -187,28 +187,56 @@ public sealed class ChunkIndexingTests(PostgresFixture postgres)
         using var fixture = new GitFixtureRepo();
         SemanticFixtures.WritePaymentsRepository(fixture);
         var sha1 = fixture.Commit("v1");
-        await using var host = KnowledgeTestServices.Create(postgres.ConnectionString, fixture.Path);
+        var counter = new CountingEmbeddingProvider(new HashingEmbeddingProvider());
+        await using var host = KnowledgeTestServices.Create(
+            postgres.ConnectionString,
+            fixture.Path,
+            services => services.AddSingleton<IEmbeddingProvider>(counter));
         var (ws, repoId) = await KnowledgeTestServices.SeedWorkspaceAndRepoAsync(host, fixture.Path, Ct);
         await KnowledgeTestServices.RunIngestionSuccessAsync(host, ws, repoId, sha1, Ct);
         await host.IndexPendingRepositoriesAsync(Ct);
+        var originalRows = await LatePaymentRowsAsync(host, repoId, Ct);
+        var originalIds = originalRows.Select(c => c.Id).ToHashSet();
+        Assert.NotEmpty(originalIds);
 
         fixture.Write("LatePaymentPricing.cs", string.Empty);
         var sha2 = fixture.Commit("v2 removes the symbol");
         await KnowledgeTestServices.RunIngestionSuccessAsync(host, ws, repoId, sha2, Ct);
         await host.IndexPendingRepositoriesAsync(Ct);
+        Assert.False(
+            (await LatePaymentRowsAsync(host, repoId, Ct)).Any(c => c.ValidToVersion == null),
+            "removing the symbol should close every chunk for it before the restore");
 
         SemanticFixtures.WritePaymentsRepository(fixture);
         var sha3 = fixture.Commit("v3 restores the symbol");
+        var callsBeforeRestore = counter.TextsEmbedded;
         await KnowledgeTestServices.RunIngestionSuccessAsync(host, ws, repoId, sha3, Ct);
         await host.IndexPendingRepositoriesAsync(Ct);
+        var restoredVersion = await host.Db.KnowledgeVersions.IgnoreQueryFilters()
+            .Where(kv => kv.RepositoryId == repoId && kv.CommitSha == sha3 && kv.Status == KnowledgeVersionStatus.Published)
+            .Select(kv => kv.Number)
+            .SingleAsync(Ct);
 
-        var reopened = await host.Db.SourceChunks.IgnoreQueryFilters()
-            .Where(c => c.RepositoryId == repoId && c.Path == "LatePaymentPricing.cs" && c.ValidToVersion == null)
-            .Select(c => c.CommitSha)
-            .ToListAsync(Ct);
-        Assert.NotEmpty(reopened);
-        Assert.All(reopened, sha => Assert.Equal(sha3, sha));
+        var rowsAfterRestore = await LatePaymentRowsAsync(host, repoId, Ct);
+        var open = rowsAfterRestore.Where(c => c.ValidToVersion == null).ToList();
+        Assert.Equal(originalRows.Count, rowsAfterRestore.Count);
+        Assert.True(originalIds.SetEquals(open.Select(c => c.Id)), "restore should reopen the original chunk ids");
+        Assert.All(open, c =>
+        {
+            Assert.Equal(sha3, c.CommitSha);
+            Assert.Equal(restoredVersion, c.ValidFromVersion);
+            Assert.Equal(restoredVersion, c.LastSeenVersion);
+        });
+        Assert.Equal(callsBeforeRestore, counter.TextsEmbedded);
     }
+
+    private static async Task<List<SourceChunk>> LatePaymentRowsAsync(
+        KnowledgeTestServices host,
+        RepositoryId repoId,
+        CancellationToken ct) =>
+        await host.Db.SourceChunks.IgnoreQueryFilters()
+            .Where(c => c.RepositoryId == repoId && c.Path == "LatePaymentPricing.cs")
+            .ToListAsync(ct);
 
     private static async Task<string> LatePaymentChunkHashAsync(KnowledgeTestServices host, RepositoryId repoId, CancellationToken ct)
     {

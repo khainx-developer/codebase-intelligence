@@ -69,6 +69,9 @@ internal sealed class KnowledgeIndexStore(AppDbContext db, TimeProvider time) : 
     {
         // Chunk IDs are deterministic across versions, so a chunk that was closed and is produced again
         // already has a primary key in the table. It must be reopened, not inserted a second time.
+        // The reads below and the inserts above are not under a lock, so this assumes one indexing run
+        // per repository at a time. Two concurrent runs could both see a chunk as absent and insert it;
+        // the second insert then fails on the primary key, so the run errors rather than writing a duplicate.
         var incomingIds = chunks.Select(c => c.Id).ToList();
         var openRows = await db.SourceChunks.IgnoreQueryFilters()
             .Where(c => c.RepositoryId == repo && c.ValidToVersion == null)
