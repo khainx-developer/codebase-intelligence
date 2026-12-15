@@ -3,6 +3,7 @@ using CodebaseIntelligence.Domain.Access;
 using CodebaseIntelligence.Domain.Common;
 using CodebaseIntelligence.Domain.Knowledge;
 using Microsoft.EntityFrameworkCore;
+using SourceChunkEntity = CodebaseIntelligence.Domain.Knowledge.SourceChunk;
 
 namespace CodebaseIntelligence.Infrastructure.Persistence;
 
@@ -23,12 +24,16 @@ public sealed class AppDbContext(
     public DbSet<IngestionJob> IngestionJobs => Set<IngestionJob>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
     public DbSet<ToolCallAudit> ToolCallAudits => Set<ToolCallAudit>();
+    public DbSet<SourceChunkEntity> SourceChunks => Set<SourceChunkEntity>();
+    public DbSet<ChunkEmbedding> ChunkEmbeddings => Set<ChunkEmbedding>();
+    public DbSet<AiInterpretation> AiInterpretations => Set<AiInterpretation>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
         configurationBuilder.ConfigureKnowledgeConventions();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.HasPostgresExtension("vector");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
         ApplyWorkspaceQueryFilters(modelBuilder);
     }
@@ -48,6 +53,10 @@ public sealed class AppDbContext(
         modelBuilder.Entity<IngestionJob>().HasQueryFilter(e =>
             ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
         modelBuilder.Entity<ToolCallAudit>().HasQueryFilter(e =>
+            ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
+        modelBuilder.Entity<SourceChunkEntity>().HasQueryFilter(e =>
+            ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
+        modelBuilder.Entity<AiInterpretation>().HasQueryFilter(e =>
             ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
     }
 }

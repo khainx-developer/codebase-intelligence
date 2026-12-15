@@ -107,6 +107,51 @@ public sealed class MigrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AddSemanticKnowledge_migration_enables_vector_extension_and_hnsw_index()
+    {
+        await using var ctx = CreateContext();
+        await ctx.Database.MigrateAsync(Ct);
+
+        Assert.True(await ctx.Database.SqlQuery<bool>(
+            $"""
+             SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector') AS "Value"
+             """).SingleAsync(Ct));
+
+        Assert.Equal(
+            "vector(384)",
+            await ctx.Database.SqlQuery<string>(
+                $"""
+                 SELECT format_type(a.atttypid, a.atttypmod) AS "Value"
+                 FROM pg_attribute a
+                 JOIN pg_class c ON c.oid = a.attrelid
+                 JOIN pg_namespace n ON n.oid = c.relnamespace
+                 WHERE n.nspname = 'public'
+                   AND c.relname = 'chunk_embeddings'
+                   AND a.attname = 'Embedding'
+                   AND a.attnum > 0
+                   AND NOT a.attisdropped
+                 """).SingleAsync(Ct));
+
+        Assert.True(await ctx.Database.SqlQuery<bool>(
+            $"""
+             SELECT EXISTS (
+               SELECT 1
+               FROM pg_index i
+               JOIN pg_class c ON c.oid = i.indexrelid
+               WHERE c.relname = 'IX_chunk_embeddings_Embedding'
+                 AND i.indisvalid
+                 AND EXISTS (
+                   SELECT 1
+                   FROM pg_am am
+                   WHERE am.oid = c.relam AND am.amname = 'hnsw'
+                 )
+             ) AS "Value"
+             """).SingleAsync(Ct));
+
+        Assert.False(ctx.Database.HasPendingModelChanges());
+    }
+
+    [Fact]
     public async Task ToolCallAudit_table_exists_and_cascades_with_workspace()
     {
         await using var ctx = CreateContext();

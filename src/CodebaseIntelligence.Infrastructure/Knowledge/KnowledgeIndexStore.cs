@@ -1,0 +1,172 @@
+using System.Globalization;
+using System.Text;
+using CodebaseIntelligence.Application.Abstractions.Knowledge;
+using CodebaseIntelligence.Domain.Common;
+using CodebaseIntelligence.Domain.Knowledge;
+using CodebaseIntelligence.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace CodebaseIntelligence.Infrastructure.Knowledge;
+
+internal sealed class KnowledgeIndexStore(AppDbContext db, TimeProvider time) : IKnowledgeIndexStore
+{
+    public async Task<IReadOnlyList<RepositoryToIndex>> FindRepositoriesNeedingIndexAsync(CancellationToken ct)
+    {
+        var published = await db.KnowledgeVersions.IgnoreQueryFilters()
+            .Where(kv => kv.Status == KnowledgeVersionStatus.Published)
+            .Select(kv => new { kv.WorkspaceId, kv.RepositoryId, kv.Number, kv.CommitSha })
+            .ToListAsync(ct);
+
+        var lastSeen = await db.SourceChunks.IgnoreQueryFilters()
+            .GroupBy(c => c.RepositoryId)
+            .Select(g => new { RepositoryId = g.Key, LastSeen = g.Max(c => c.LastSeenVersion) })
+            .ToListAsync(ct);
+        var lastMap = lastSeen.ToDictionary(x => x.RepositoryId, x => x.LastSeen);
+
+        return published
+            .Where(p => !lastMap.TryGetValue(p.RepositoryId, out var seen) || seen < p.Number)
+            .Select(p => new RepositoryToIndex(p.WorkspaceId, p.RepositoryId, p.Number, p.CommitSha))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<ChunkableSymbol>> GetChunkableSymbolsAsync(RepositoryId repo, long publishedVersion, CancellationToken ct)
+    {
+        var rows = await VisibleSymbols(repo, publishedVersion)
+            .Join(
+                db.Files.IgnoreQueryFilters().Where(f => f.RepositoryId == repo),
+                s => s.FileId,
+                f => f.Id,
+                (s, f) => new { s, f })
+            .ToListAsync(ct);
+
+        return rows.Select(r => new ChunkableSymbol(
+            r.s.Id,
+            r.s.Kind,
+            r.s.Name,
+            r.s.QualifiedName,
+            r.s.FileId,
+            r.f.Path,
+            r.s.Evidence.CommitSha,
+            r.s.Evidence.StartLine,
+            r.s.Evidence.EndLine,
+            r.f.ContentHash)).ToList();
+    }
+
+    public async Task<IReadOnlyList<ChunkableFile>> GetMarkdownFilesAsync(RepositoryId repo, long publishedVersion, CancellationToken ct)
+    {
+        var files = await db.Files.IgnoreQueryFilters()
+            .Where(f => f.RepositoryId == repo
+                        && f.Language == SourceLanguage.Markdown
+                        && f.ValidFromVersion <= publishedVersion
+                        && (f.ValidToVersion == null || f.ValidToVersion > publishedVersion))
+            .Select(f => new ChunkableFile(f.Id, f.Path, f.CommitSha, f.ContentHash, f.Language))
+            .ToListAsync(ct);
+        return files;
+    }
+
+    public async Task UpsertChunksAsync(RepositoryId repo, long version, IReadOnlyList<SourceChunk> chunks, CancellationToken ct)
+    {
+        var existing = await db.SourceChunks.IgnoreQueryFilters()
+            .Where(c => c.RepositoryId == repo && c.ValidToVersion == null)
+            .ToListAsync(ct);
+        var incomingIds = chunks.Select(c => c.Id).ToHashSet();
+        foreach (var row in existing.Where(e => !incomingIds.Contains(e.Id)))
+        {
+            row.ValidToVersion = version;
+        }
+
+        foreach (var chunk in chunks)
+        {
+            var row = existing.FirstOrDefault(e => e.Id == chunk.Id);
+            if (row is null)
+            {
+                db.SourceChunks.Add(chunk);
+                continue;
+            }
+
+            row.Text = chunk.Text;
+            row.ContentHash = chunk.ContentHash;
+            row.TokenEstimate = chunk.TokenEstimate;
+            row.StartLine = chunk.StartLine;
+            row.EndLine = chunk.EndLine;
+            row.PartIndex = chunk.PartIndex;
+            row.HeadingPath = chunk.HeadingPath;
+            row.LastSeenVersion = version;
+            row.ValidToVersion = null;
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<ChunkId>> FindChunksNeedingEmbeddingAsync(RepositoryId repo, string model, CancellationToken ct)
+    {
+        var chunks = await db.SourceChunks.IgnoreQueryFilters()
+            .Where(c => c.RepositoryId == repo && c.ValidToVersion == null)
+            .Select(c => new { c.Id, c.ContentHash })
+            .ToListAsync(ct);
+        var embeddings = await db.ChunkEmbeddings.IgnoreQueryFilters()
+            .Where(e => e.RepositoryId == repo && e.Model == model)
+            .Select(e => new { e.ChunkId, e.ContentHash })
+            .ToListAsync(ct);
+        var embedMap = embeddings.ToDictionary(e => e.ChunkId, e => e.ContentHash);
+        return chunks
+            .Where(c => !embedMap.TryGetValue(c.Id, out var hash) || hash != c.ContentHash)
+            .Select(c => c.Id)
+            .ToList();
+    }
+
+    public async Task UpsertEmbeddingsAsync(IReadOnlyList<ChunkEmbeddingWrite> rows, int dimension, CancellationToken ct)
+    {
+        if (rows.Count == 0)
+        {
+            return;
+        }
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        foreach (var row in rows)
+        {
+            if (row.Vector.Length != dimension)
+            {
+                throw new ArgumentException($"Embedding vector dimension {row.Vector.Length} does not match required dimension {dimension}.");
+            }
+
+            var literal = ToVectorLiteral(row.Vector);
+            await db.Database.ExecuteSqlAsync(
+                $"""
+                 INSERT INTO chunk_embeddings ("ChunkId", "WorkspaceId", "RepositoryId", "ContentHash", "Model", "Embedding", "CreatedAt")
+                 VALUES ({row.ChunkId.Value}, {row.WorkspaceId.Value}, {row.RepositoryId.Value}, {row.ContentHash}, {row.Model}, CAST({literal} AS vector), {time.GetUtcNow()})
+                 ON CONFLICT ("ChunkId") DO UPDATE SET
+                   "ContentHash" = EXCLUDED."ContentHash",
+                   "Model" = EXCLUDED."Model",
+                   "Embedding" = EXCLUDED."Embedding",
+                   "CreatedAt" = EXCLUDED."CreatedAt"
+                 """,
+                ct);
+        }
+
+        await tx.CommitAsync(ct);
+    }
+
+    private IQueryable<Symbol> VisibleSymbols(RepositoryId repo, long publishedVersion) =>
+        db.Symbols.IgnoreQueryFilters()
+            .Where(s => s.RepositoryId == repo
+                        && s.ValidFromVersion <= publishedVersion
+                        && (s.ValidToVersion == null || s.ValidToVersion > publishedVersion));
+
+    private static string ToVectorLiteral(float[] vector)
+    {
+        var sb = new StringBuilder("[");
+        for (var i = 0; i < vector.Length; i++)
+        {
+            if (i > 0)
+            {
+                sb.Append(',');
+            }
+
+            sb.Append(vector[i].ToString("G9", CultureInfo.InvariantCulture));
+        }
+
+        sb.Append(']');
+        return sb.ToString();
+    }
+}

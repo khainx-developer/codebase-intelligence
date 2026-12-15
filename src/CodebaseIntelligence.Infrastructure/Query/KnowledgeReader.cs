@@ -1,4 +1,5 @@
 using CodebaseIntelligence.Application.Abstractions.Query;
+using CodebaseIntelligence.Application.Abstractions.Retrieval;
 using CodebaseIntelligence.Domain.Common;
 using CodebaseIntelligence.Domain.Knowledge;
 using CodebaseIntelligence.Infrastructure.Persistence;
@@ -174,6 +175,78 @@ internal sealed class KnowledgeReader(AppDbContext db) : IKnowledgeReader
         return plainFiles.Select(f => new FileRow(f.Id, f.RepositoryId, f.Path, f.Language, f.CommitSha)).ToList();
     }
 
+    public async Task<IReadOnlyList<SymbolHit>> FindExactAsync(
+        WorkspaceId ws,
+        ChunkScope scope,
+        string identifier,
+        int limit,
+        CancellationToken ct)
+    {
+        var query = VisibleSymbols(ws);
+        query = ApplyChunkScope(query, scope);
+        var suffix = identifier.StartsWith('.') ? identifier[1..] : null;
+        if (suffix is not null)
+        {
+            var dotted = "." + suffix;
+            query = query.Where(s => s.QualifiedName.EndsWith(dotted) || s.Name == suffix);
+        }
+        else
+        {
+            query = query.Where(s =>
+                s.QualifiedName == identifier
+                || s.Name == identifier
+                || s.QualifiedName.EndsWith("." + identifier));
+        }
+
+        var symbols = await query.OrderBy(s => s.QualifiedName == identifier ? 0 : 1).Take(limit).ToListAsync(ct);
+        var fileMap = await LoadFilePaths(symbols, ct);
+        var versions = await PublishedVersions(ws, ct);
+        return symbols.Select((s, i) =>
+        {
+            fileMap.TryGetValue(s.FileId, out var file);
+            versions.TryGetValue(s.RepositoryId, out var ver);
+            return new SymbolHit(
+                s.Id,
+                s.RepositoryId,
+                s.Name,
+                s.QualifiedName,
+                s.Kind,
+                file.Path ?? string.Empty,
+                file.CommitSha ?? s.Evidence.CommitSha,
+                s.Evidence.StartLine,
+                s.Evidence.EndLine,
+                ver,
+                limit - i);
+        }).ToList();
+    }
+
+    public async Task<IReadOnlyList<SymbolHit>> SearchSymbolsAnyTermAsync(
+        WorkspaceId ws,
+        ChunkScope scope,
+        string orQuery,
+        int limit,
+        CancellationToken ct)
+    {
+        var ranked = await SearchAsync(ws, orQuery, ToSymbolFilter(scope), null, limit, ct);
+        var versions = await PublishedVersions(ws, ct);
+        return ranked.Select(r =>
+        {
+            versions.TryGetValue(r.Row.RepositoryId, out var ver);
+            return new SymbolHit(
+                r.Row.Id,
+                r.Row.RepositoryId,
+                r.Row.Name,
+                r.Row.QualifiedName,
+                r.Row.Kind,
+                r.Row.Path,
+                r.Row.CommitSha,
+                r.Row.StartLine,
+                r.Row.EndLine,
+                ver,
+                r.Rank);
+        }).ToList();
+    }
+
     public async Task<SymbolDetailRow?> GetSymbolAsync(WorkspaceId ws, SymbolId id, CancellationToken ct)
     {
         var sym = await VisibleSymbols(ws).FirstOrDefaultAsync(s => s.Id == id, ct);
@@ -209,6 +282,48 @@ internal sealed class KnowledgeReader(AppDbContext db) : IKnowledgeReader
                 && kv.Status == KnowledgeVersionStatus.Published
                 && f.ValidFromVersion <= kv.Number
                 && (f.ValidToVersion == null || f.ValidToVersion > kv.Number)));
+
+    private async Task<Dictionary<RepositoryId, long>> PublishedVersions(WorkspaceId ws, CancellationToken ct) =>
+        await db.KnowledgeVersions.IgnoreQueryFilters()
+            .Where(kv => kv.WorkspaceId == ws && kv.Status == KnowledgeVersionStatus.Published)
+            .ToDictionaryAsync(kv => kv.RepositoryId, kv => (long)kv.Number, ct);
+
+    private static SymbolFilter ToSymbolFilter(ChunkScope scope)
+    {
+        SymbolKind? kind = null;
+        if (!string.IsNullOrEmpty(scope.Kind) && Enum.TryParse<SymbolKind>(scope.Kind, out var parsed))
+        {
+            kind = parsed;
+        }
+
+        SourceLanguage? lang = null;
+        if (!string.IsNullOrEmpty(scope.Language) && Enum.TryParse<SourceLanguage>(scope.Language, out var lp))
+        {
+            lang = lp;
+        }
+
+        return new SymbolFilter(scope.Repository, kind, lang);
+    }
+
+    private static IQueryable<Symbol> ApplyChunkScope(IQueryable<Symbol> query, ChunkScope scope)
+    {
+        if (scope.Repository is { } repo)
+        {
+            query = query.Where(s => s.RepositoryId == repo);
+        }
+
+        if (!string.IsNullOrEmpty(scope.Kind) && Enum.TryParse<SymbolKind>(scope.Kind, out var kind))
+        {
+            query = query.Where(s => s.Kind == kind);
+        }
+
+        if (!string.IsNullOrEmpty(scope.Language) && Enum.TryParse<SourceLanguage>(scope.Language, out var lang))
+        {
+            query = query.Where(s => s.Language == lang);
+        }
+
+        return query;
+    }
 
     private static IQueryable<Symbol> ApplySymbolFilter(IQueryable<Symbol> query, SymbolFilter filter)
     {

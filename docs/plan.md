@@ -2,7 +2,7 @@
 
 Derived from [codebase-intelligence-platform-architecture.md](../codebase-intelligence-platform-architecture.md). Platform: .NET 10, modular monolith, PostgreSQL.
 
-**Current focus:** M2 First vertical slice MCP (in progress: MCP host, four tools, workspace auth and audit implemented and the full test suite passes; committing, PR with CI, independent review and the human-run manual agent validation are still open; M1.5 done per ADRs [0017](decisions/0017-api-key-auth.md) and [0018](decisions/0018-query-api-paging-fts-depth.md); M1.4 done; M0 leftovers: structured logging config, Worker telemetry)
+**Current focus:** M4 Jira and document connectors. M2 manual agent validation still open. M3 semantic knowledge and retrieval is complete (see [ADR 0022](decisions/0022-m3-retrieval-storage-and-ranking.md), [ADR 0023](decisions/0023-mcp-audit-m3-tool-arguments.md)).
 
 Strategy: vertical slices. The first target is the architecture doc's section 20 slice: two repos indexed, symbol search and dependency lookup exposed via API and MCP, tested with a real agent.
 
@@ -12,8 +12,8 @@ Strategy: vertical slices. The first target is the architecture doc's section 20
 - [x] 0002 Auth for the API/MCP in v1 — REST API keys per workspace ([ADR 0017](decisions/0017-api-key-auth.md)); OIDC later
 - [x] 0003 MCP transport — Streamable HTTP only for M2 ([ADR 0003](decisions/0003-mcp-transport.md)); stdio deferred
 - [x] 0004 Symbol ID scheme (workspace + repo + documentation-comment ID; version-aware via commit)
-- [ ] 0005 Embedding provider and dimension (provider-neutral abstraction; pick one default)
-- [ ] 0006 Whether AI interpretations need human approval before reuse (recommend: stored as `proposed`, excluded from default results until accepted)
+- [x] 0005 Embedding provider and dimension ([ADR 0005](decisions/0005-embedding-provider-and-dimension.md))
+- [x] 0006 Whether AI interpretations need human approval before reuse ([ADR 0006](decisions/0006-ai-interpretation-approval.md))
 
 ## M0 — Solution scaffolding
 
@@ -78,14 +78,14 @@ Goal: empty but correct skeleton that builds, tests, and runs Postgres locally.
 
 ## M3 — Phase 2: Semantic knowledge and retrieval
 
-- [ ] Chunking strategy for code (symbol-based) and documents (heading-based)
-- [ ] Embedding abstraction + provider implementation; secret redaction before embedding
-- [ ] pgvector storage and index
-- [ ] Hybrid retrieval: exact + FTS + vector + graph expansion, with ranking and dedup
-- [ ] Module/repository summaries as `AiInferred` interpretations (model, prompt, evidence, status)
-- [ ] Context builder with token budget, evidence references, gaps and warnings
-- [ ] Evaluation dataset (questions with expected symbols/docs) and `EvaluationTests` metrics
-- [ ] MCP: `get_architecture`, `get_knowledge_context`
+- [x] Chunking strategy for code (symbol-based) and documents (heading-based)
+- [x] Embedding abstraction + provider implementation; secret redaction before embedding
+- [x] pgvector storage and index
+- [x] Hybrid retrieval: exact + FTS + vector + graph expansion, with ranking and dedup
+- [x] Module/repository summaries as `AiInferred` interpretations (model, prompt, evidence, status)
+- [x] Context builder with token budget, evidence references, gaps and warnings
+- [x] Evaluation dataset (questions with expected symbols/docs) and `EvaluationTests` metrics (recall@10 floor **0.6** per [ADR 0022](decisions/0022-m3-retrieval-storage-and-ranking.md))
+- [x] MCP: `get_architecture`, `get_knowledge_context`
 
 **Exit:** Natural-language questions return relevant code context with traceable evidence; eval scores tracked.
 

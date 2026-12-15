@@ -75,6 +75,23 @@ public sealed partial class AuditArgumentRedactorTests
         Assert.Equal("{}", AuditArgumentRedactor.Redact(new Dictionary<string, JsonElement>()));
     }
 
+    [Fact]
+    public void Allowlists_architecture_tool_arguments()
+    {
+        var args = new Dictionary<string, JsonElement>
+        {
+            ["question"] = JsonSerializer.SerializeToElement("what runs billing?"),
+            ["tokenBudget"] = JsonSerializer.SerializeToElement(3000),
+            ["includeProposed"] = JsonSerializer.SerializeToElement(true),
+            ["internalTraceId"] = JsonSerializer.SerializeToElement("drop-me"),
+        };
+        var json = AuditArgumentRedactor.Redact(args);
+        Assert.Contains("question", json, StringComparison.Ordinal);
+        Assert.Contains("tokenBudget", json, StringComparison.Ordinal);
+        Assert.Contains("includeProposed", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("internalTraceId", json, StringComparison.Ordinal);
+    }
+
     [System.Text.RegularExpressions.GeneratedRegex(@"ci_[a-z0-9]{8}_[A-Za-z0-9_-]{43}")]
     private static partial System.Text.RegularExpressions.Regex AuditArgumentRedactorTestsRegex();
 }

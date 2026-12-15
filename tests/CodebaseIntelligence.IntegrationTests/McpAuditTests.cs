@@ -16,7 +16,7 @@ public sealed partial class McpAuditTests(ApiFactory factory) : IClassFixture<Ap
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Four_tool_calls_write_four_audit_rows()
+    public async Task Six_tool_calls_write_six_audit_rows()
     {
         var fixedTime = new DateTimeOffset(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
         using var host = factory.WithWebHostBuilder(builder =>
@@ -36,12 +36,20 @@ public sealed partial class McpAuditTests(ApiFactory factory) : IClassFixture<Ap
         await client.CallToolAsync("search_code", new Dictionary<string, object?> { ["query"] = "AuditType" }, cancellationToken: Ct);
         await client.CallToolAsync("get_symbol", new Dictionary<string, object?> { ["symbolId"] = symbol.SymbolId.Value.ToString() }, cancellationToken: Ct);
         await client.CallToolAsync("get_dependencies", new Dictionary<string, object?> { ["symbolId"] = symbol.SymbolId.Value.ToString() }, cancellationToken: Ct);
+        await client.CallToolAsync(
+            "get_knowledge_context",
+            new Dictionary<string, object?> { ["question"] = "AuditType overview", ["tokenBudget"] = 500 },
+            cancellationToken: Ct);
+        await client.CallToolAsync("get_architecture", new Dictionary<string, object?>(), cancellationToken: Ct);
 
         var rows = await db.ToolCallAudits.IgnoreQueryFilters()
             .Where(a => a.WorkspaceId == new WorkspaceId(wsId))
             .ToListAsync(Ct);
-        Assert.Equal(4, rows.Count);
-        Assert.Equal(4, rows.Select(r => r.ToolName).Distinct().Count());
+        Assert.Equal(6, rows.Count);
+        Assert.Equal(6, rows.Select(r => r.ToolName).Distinct().Count());
+        var contextAudit = rows.Single(r => r.ToolName == "get_knowledge_context");
+        Assert.Contains("tokenBudget", contextAudit.ArgumentsJson, StringComparison.Ordinal);
+        Assert.Contains("AuditType overview", contextAudit.ArgumentsJson, StringComparison.Ordinal);
         Assert.All(rows, r => Assert.Equal(fixedTime, r.OccurredAt));
         Assert.All(rows, r => Assert.True(r.DurationMs >= 0));
     }

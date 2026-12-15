@@ -1,0 +1,25 @@
+{
+  "minRecallAt10": 0.6,
+  "questions": [
+    { "id": "q01", "text": "CustomerRepository save customer", "expectedSymbols": ["CustomerRepository", "Save"] },
+    { "id": "q02", "text": "Formatter format customer", "expectedSymbols": ["Formatter", "Format"] },
+    { "id": "q03", "text": "class Customer", "expectedSymbols": ["Customer"] },
+    { "id": "q04", "text": "formatCustomer typescript", "expectedSymbols": ["formatCustomer"] },
+    { "id": "q05", "text": "CustomerRepository typescript module", "expectedSymbols": ["CustomerRepository"] },
+    { "id": "q06", "text": "static Formatter class", "expectedSymbols": ["Formatter"] },
+    { "id": "q07", "text": "repository pattern customer persistence", "expectedSymbols": ["CustomerRepository"] },
+    { "id": "q08", "text": "Save method customer repository", "expectedSymbols": ["Save", "CustomerRepository"] },
+    { "id": "q09", "text": "csharp Customer type definition", "expectedSymbols": ["Customer"] },
+    { "id": "q10", "text": "export class Customer", "expectedSymbols": ["Customer"] },
+    { "id": "q11", "text": "where is customer formatting handled", "expectedSymbols": ["Formatter", "formatCustomer"] },
+    { "id": "q12", "text": "dependency CustomerRepository calls", "expectedSymbols": ["CustomerRepository", "Formatter"] },
+    { "id": "q13", "text": "ToString customer usage", "expectedSymbols": ["Customer", "Formatter"] },
+    { "id": "q14", "text": "net10 App project", "expectedSymbols": ["App"] },
+    { "id": "q15", "text": "typescript Customer class export", "expectedSymbols": ["Customer"] },
+    { "id": "q16", "text": "save method parameters", "expectedSymbols": ["save", "CustomerRepository"] },
+    { "id": "q17", "text": "CustomerRepository qualified name", "expectedSymbols": ["CustomerRepository"] },
+    { "id": "q18", "text": "format customer string conversion", "expectedSymbols": ["Format", "formatCustomer"] },
+    { "id": "q19", "text": "repository save workflow", "expectedSymbols": ["CustomerRepository"] },
+    { "id": "q20", "text": "minimal fixture customer code", "expectedSymbols": ["Customer", "CustomerRepository"] }
+  ]
+}

@@ -14,6 +14,8 @@ internal sealed class SymbolIdConverter() : ValueConverter<SymbolId, Guid>(v => 
 internal sealed class RelationshipIdConverter() : ValueConverter<RelationshipId, Guid>(v => v.Value, v => new RelationshipId(v));
 internal sealed class ApiKeyIdConverter() : ValueConverter<ApiKeyId, Guid>(v => v.Value, v => new ApiKeyId(v));
 internal sealed class ToolCallAuditIdConverter() : ValueConverter<ToolCallAuditId, Guid>(v => v.Value, v => new ToolCallAuditId(v));
+internal sealed class ChunkIdConverter() : ValueConverter<ChunkId, Guid>(v => v.Value, v => new ChunkId(v));
+internal sealed class InterpretationIdConverter() : ValueConverter<InterpretationId, Guid>(v => v.Value, v => new InterpretationId(v));
 
 internal static class ConventionExtensions
 {
@@ -41,5 +43,10 @@ internal static class ConventionExtensions
         b.Properties<IngestionJobStatus>().HaveConversion<string>().HaveMaxLength(32);
         b.Properties<IngestionPhase>().HaveConversion<string>().HaveMaxLength(32);
         b.Properties<ToolCallOutcome>().HaveConversion<string>().HaveMaxLength(16);
+        b.Properties<ChunkKind>().HaveConversion<string>().HaveMaxLength(32);
+        b.Properties<InterpretationStatus>().HaveConversion<string>().HaveMaxLength(32);
+        b.Properties<InterpretationSubjectKind>().HaveConversion<string>().HaveMaxLength(32);
+        b.Properties<ChunkId>().HaveConversion<ChunkIdConverter>();
+        b.Properties<InterpretationId>().HaveConversion<InterpretationIdConverter>();
     }
 }

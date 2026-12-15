@@ -1,5 +1,6 @@
 using CodebaseIntelligence.Application.Abstractions.Query;
 using CodebaseIntelligence.Application.Abstractions.Registration;
+using CodebaseIntelligence.Application.Abstractions.Retrieval;
 using CodebaseIntelligence.Domain.Common;
 
 namespace CodebaseIntelligence.Api.Endpoints;
@@ -15,6 +16,8 @@ public static class QueryEndpoints
         group.MapGet("/workspaces/{workspaceId:guid}/symbols/{symbolId:guid}", GetSymbol);
         group.MapGet("/workspaces/{workspaceId:guid}/symbols/{symbolId:guid}/dependencies", GetDependencies);
         group.MapGet("/workspaces/{workspaceId:guid}/files", FindFiles);
+        group.MapGet("/workspaces/{workspaceId:guid}/knowledge/context", GetKnowledgeContext);
+        group.MapGet("/workspaces/{workspaceId:guid}/knowledge/architecture", GetArchitecture);
 
         return app;
     }
@@ -122,6 +125,51 @@ public static class QueryEndpoints
             ct);
         return MapPage(result);
     }
+
+    private static async Task<IResult> GetKnowledgeContext(
+        Guid workspaceId,
+        string question,
+        int? tokenBudget,
+        Guid? repositoryId,
+        string? kind,
+        string? language,
+        bool? includeProposed,
+        IKnowledgeContextService service,
+        CancellationToken ct)
+    {
+        var req = new KnowledgeContextRequest(
+            question,
+            tokenBudget,
+            repositoryId is { } r ? new RepositoryId(r) : null,
+            kind,
+            language,
+            includeProposed ?? false);
+        var result = await service.GetAsync(new WorkspaceId(workspaceId), req, ct);
+        return MapValue(result);
+    }
+
+    private static async Task<IResult> GetArchitecture(
+        Guid workspaceId,
+        Guid? repositoryId,
+        bool? includeProposed,
+        IArchitectureService service,
+        CancellationToken ct)
+    {
+        var req = new ArchitectureRequest(
+            repositoryId is { } r ? new RepositoryId(r) : null,
+            includeProposed ?? false);
+        var result = await service.GetAsync(new WorkspaceId(workspaceId), req, ct);
+        return MapValue(result);
+    }
+
+    private static IResult MapValue<T>(ServiceResult<T> result) =>
+        result.Outcome switch
+        {
+            ServiceOutcome.Ok => Results.Ok(result.Value),
+            ServiceOutcome.NotFound => Results.NotFound(),
+            ServiceOutcome.Invalid => Results.BadRequest(new { error = result.Error }),
+            _ => Results.StatusCode(500),
+        };
 
     private static IResult MapPage<T>(ServiceResult<Page<T>> result) =>
         result.Outcome switch

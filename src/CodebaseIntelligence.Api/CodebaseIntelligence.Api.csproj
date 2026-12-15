@@ -3,11 +3,16 @@
   <ItemGroup>
     <ProjectReference Include="..\CodebaseIntelligence.Application\CodebaseIntelligence.Application.csproj" />
     <ProjectReference Include="..\CodebaseIntelligence.Infrastructure\CodebaseIntelligence.Infrastructure.csproj" />
+    <ProjectReference Include="..\CodebaseIntelligence.Knowledge\CodebaseIntelligence.Knowledge.csproj" />
     <ProjectReference Include="..\CodebaseIntelligence.Mcp\CodebaseIntelligence.Mcp.csproj" />
     <ProjectReference Include="..\CodebaseIntelligence.Retrieval\CodebaseIntelligence.Retrieval.csproj" />
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
     <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />

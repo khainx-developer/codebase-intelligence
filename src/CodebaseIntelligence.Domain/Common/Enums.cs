@@ -109,3 +109,22 @@ public enum ToolCallOutcome
     Invalid,
     Error,
 }
+
+public enum ChunkKind
+{
+    Symbol,
+    DocSection,
+}
+
+public enum InterpretationStatus
+{
+    Proposed,
+    Accepted,
+    Rejected,
+}
+
+public enum InterpretationSubjectKind
+{
+    Repository,
+    Module,
+}

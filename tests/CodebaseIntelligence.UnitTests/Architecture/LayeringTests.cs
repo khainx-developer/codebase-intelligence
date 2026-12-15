@@ -30,4 +30,14 @@ public sealed class LayeringTests
             Assert.DoesNotContain(refs, n => n is "CodebaseIntelligence.Infrastructure" or "CodebaseIntelligence.Api");
         }
     }
+
+    [Theory]
+    [InlineData("CodebaseIntelligence.Knowledge")]
+    [InlineData("CodebaseIntelligence.Retrieval")]
+    public void Knowledge_and_retrieval_depend_inward_only(string assemblyName)
+    {
+        var refs = Assembly.Load(assemblyName).GetReferencedAssemblies().Select(a => a.Name).ToHashSet();
+        Assert.DoesNotContain(refs, n => n is "CodebaseIntelligence.Infrastructure" or "CodebaseIntelligence.Api" or "CodebaseIntelligence.Mcp");
+        Assert.DoesNotContain(refs, n => n is not null && (n.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal) || n.StartsWith("Npgsql", StringComparison.Ordinal)));
+    }
 }

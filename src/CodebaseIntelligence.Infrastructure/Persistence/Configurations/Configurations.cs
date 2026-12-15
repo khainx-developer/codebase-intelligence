@@ -1,8 +1,10 @@
+using System.Text.Json;
 using CodebaseIntelligence.Domain.Access;
 using CodebaseIntelligence.Domain.Common;
 using CodebaseIntelligence.Domain.Knowledge;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace CodebaseIntelligence.Infrastructure.Persistence.Configurations;
 
@@ -200,4 +202,74 @@ internal static class SearchText
         $"""
         regexp_replace(coalesce({column}, ''), '[^A-Za-z0-9]+', ' ', 'g') || ' ' || regexp_replace(regexp_replace(coalesce({column}, ''), '([a-z0-9])([A-Z])', '\1 \2', 'g'), '[^A-Za-z0-9]+', ' ', 'g')
         """;
+}
+
+internal sealed class SourceChunkConfiguration : IEntityTypeConfiguration<SourceChunk>
+{
+    public void Configure(EntityTypeBuilder<SourceChunk> b)
+    {
+        b.ToTable("source_chunks");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Path).IsRequired();
+        b.Property(x => x.Language).HasMaxLength(32);
+        b.Property(x => x.HeadingPath);
+        b.Property(x => x.CommitSha).IsRequired().HasMaxLength(64);
+        b.Property(x => x.Text).IsRequired();
+        b.Property(x => x.ContentHash).IsRequired().HasMaxLength(64);
+        b.HasOne<Repository>().WithMany().HasForeignKey(x => x.RepositoryId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.WorkspaceId, x.RepositoryId, x.ValidFromVersion });
+        b.HasIndex(x => new { x.RepositoryId, x.LastSeenVersion });
+        b.HasIndex(x => x.SymbolId);
+
+        b.Property<NpgsqlTypes.NpgsqlTsVector>("SearchVector")
+            .HasComputedColumnSql($"to_tsvector('simple', {SearchText.Tokens("\"Text\"")})", stored: true);
+        b.HasIndex("SearchVector").HasMethod("GIN");
+    }
+}
+
+internal sealed class ChunkEmbeddingConfiguration : IEntityTypeConfiguration<ChunkEmbedding>
+{
+    public void Configure(EntityTypeBuilder<ChunkEmbedding> b)
+    {
+        b.ToTable("chunk_embeddings");
+        b.HasKey(x => x.ChunkId);
+        b.Property(x => x.ChunkId).ValueGeneratedNever();
+        b.Property(x => x.ContentHash).IsRequired().HasMaxLength(64);
+        b.Property(x => x.Model).IsRequired().HasMaxLength(64);
+        b.Property(x => x.Embedding).HasColumnType("vector(384)");
+        b.HasOne<SourceChunk>().WithMany().HasForeignKey(x => x.ChunkId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.WorkspaceId, x.RepositoryId, x.Model });
+        b.HasIndex(x => x.Embedding).HasMethod("hnsw").HasOperators("vector_cosine_ops");
+    }
+}
+
+internal sealed class AiInterpretationConfiguration : IEntityTypeConfiguration<AiInterpretation>
+{
+    public void Configure(EntityTypeBuilder<AiInterpretation> b)
+    {
+        b.ToTable("ai_interpretations");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Model).IsRequired().HasMaxLength(64);
+        b.Property(x => x.PromptId).IsRequired().HasMaxLength(64);
+        b.Property(x => x.PromptVersion).IsRequired().HasMaxLength(16);
+        b.Property(x => x.InputHash).IsRequired().HasMaxLength(64);
+        b.Property(x => x.Summary).IsRequired();
+        b.Property(x => x.DetailsJson).IsRequired();
+        b.Property(x => x.CommitSha).IsRequired().HasMaxLength(64);
+        b.Property(x => x.ReviewedBy).HasMaxLength(200);
+        b.Property(x => x.Evidence)
+            .HasColumnType("jsonb")
+            .HasConversion(
+                new ValueConverter<IReadOnlyList<EvidenceRef>, string>(
+                    v => JsonSerializer.Serialize(v),
+                    v => JsonSerializer.Deserialize<IReadOnlyList<EvidenceRef>>(v) ?? Array.Empty<EvidenceRef>()));
+        b.HasOne<Repository>().WithMany().HasForeignKey(x => x.RepositoryId).OnDelete(DeleteBehavior.Cascade);
+        b.ToTable(t => t.HasCheckConstraint("ck_ai_interpretations_origin", "\"Origin\" = 'AiInferred'"));
+        b.HasIndex(x => new { x.WorkspaceId, x.RepositoryId, x.SubjectKind, x.Status });
+        b.HasIndex(x => new { x.Id, x.PromptId, x.PromptVersion, x.InputHash })
+            .IsUnique()
+            .AreNullsDistinct(false);
+    }
 }
