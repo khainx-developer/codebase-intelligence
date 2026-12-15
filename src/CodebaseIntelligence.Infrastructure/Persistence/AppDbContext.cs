@@ -27,6 +27,10 @@ public sealed class AppDbContext(
     public DbSet<SourceChunkEntity> SourceChunks => Set<SourceChunkEntity>();
     public DbSet<ChunkEmbedding> ChunkEmbeddings => Set<ChunkEmbedding>();
     public DbSet<AiInterpretation> AiInterpretations => Set<AiInterpretation>();
+    public DbSet<Issue> Issues => Set<Issue>();
+    public DbSet<AcceptanceCriterion> AcceptanceCriteria => Set<AcceptanceCriterion>();
+    public DbSet<IssueComment> IssueComments => Set<IssueComment>();
+    public DbSet<JiraSyncCheckpoint> JiraSyncCheckpoints => Set<JiraSyncCheckpoint>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
         configurationBuilder.ConfigureKnowledgeConventions();
@@ -57,6 +61,14 @@ public sealed class AppDbContext(
         modelBuilder.Entity<SourceChunkEntity>().HasQueryFilter(e =>
             ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
         modelBuilder.Entity<AiInterpretation>().HasQueryFilter(e =>
+            ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
+        modelBuilder.Entity<Issue>().HasQueryFilter(e =>
+            ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
+        modelBuilder.Entity<AcceptanceCriterion>().HasQueryFilter(e =>
+            ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
+        modelBuilder.Entity<IssueComment>().HasQueryFilter(e =>
+            ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
+        modelBuilder.Entity<JiraSyncCheckpoint>().HasQueryFilter(e =>
             ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
     }
 }

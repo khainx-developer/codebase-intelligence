@@ -1,0 +1,59 @@
+{
+  "id": "12",
+  "key": "PAY-2",
+  "fields": {
+    "summary": "Refund flow",
+    "description": {
+      "type": "doc",
+      "version": 1,
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Body of PAY-2"
+            }
+          ]
+        }
+      ]
+    },
+    "issuetype": {
+      "name": "Sub-task",
+      "hierarchyLevel": 0
+    },
+    "status": {
+      "name": "In Progress"
+    },
+    "project": {
+      "key": "PAY"
+    },
+    "updated": "2024-05-04T11:00:00.000+0000",
+    "parent": {
+      "key": "PAY-1",
+      "fields": {
+        "summary": "Pay by card",
+        "issuetype": {
+          "name": "Story",
+          "hierarchyLevel": 0
+        }
+      }
+    },
+    "issuelinks": [
+      {
+        "type": {
+          "name": "Relates"
+        },
+        "inwardIssue": {
+          "key": "PAY-6"
+        }
+      }
+    ],
+    "comment": {
+      "comments": [],
+      "total": 0,
+      "startAt": 0,
+      "maxResults": 0
+    }
+  }
+}

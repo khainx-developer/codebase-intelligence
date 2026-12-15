@@ -5,6 +5,7 @@
     <Project Path="src/CodebaseIntelligence.Analysis.TypeScript/CodebaseIntelligence.Analysis.TypeScript.csproj" />
     <Project Path="src/CodebaseIntelligence.Api/CodebaseIntelligence.Api.csproj" />
     <Project Path="src/CodebaseIntelligence.Application/CodebaseIntelligence.Application.csproj" />
+    <Project Path="src/CodebaseIntelligence.Connectors.Jira/CodebaseIntelligence.Connectors.Jira.csproj" />
     <Project Path="src/CodebaseIntelligence.Domain/CodebaseIntelligence.Domain.csproj" />
     <Project Path="src/CodebaseIntelligence.Infrastructure/CodebaseIntelligence.Infrastructure.csproj" />
     <Project Path="src/CodebaseIntelligence.Ingestion/CodebaseIntelligence.Ingestion.csproj" />

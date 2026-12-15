@@ -273,3 +273,66 @@ internal sealed class AiInterpretationConfiguration : IEntityTypeConfiguration<A
             .AreNullsDistinct(false);
     }
 }
+
+internal sealed class IssueConfiguration : IEntityTypeConfiguration<Issue>
+{
+    public void Configure(EntityTypeBuilder<Issue> b)
+    {
+        b.ToTable("issues");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Key).IsRequired().HasMaxLength(64);
+        b.Property(x => x.ProjectKey).IsRequired().HasMaxLength(64);
+        b.Property(x => x.IssueType).IsRequired().HasMaxLength(64);
+        b.Property(x => x.Status).IsRequired().HasMaxLength(128);
+        b.Property(x => x.Summary).IsRequired();
+        b.Property(x => x.Description).IsRequired();
+        b.Property(x => x.SourceUrl).IsRequired();
+        b.HasOne<Workspace>().WithMany().HasForeignKey(x => x.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.WorkspaceId, x.Key }).IsUnique();
+        b.HasIndex(x => new { x.WorkspaceId, x.ProjectKey });
+    }
+}
+
+internal sealed class AcceptanceCriterionConfiguration : IEntityTypeConfiguration<AcceptanceCriterion>
+{
+    public void Configure(EntityTypeBuilder<AcceptanceCriterion> b)
+    {
+        b.ToTable("acceptance_criteria");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Text).IsRequired();
+        b.Property(x => x.Key).IsRequired().HasMaxLength(64);
+        b.Property(x => x.SourceUrl).IsRequired();
+        b.HasOne<Issue>().WithMany().HasForeignKey(x => x.IssueId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.IssueId, x.Ordinal }).IsUnique();
+        b.HasIndex(x => x.WorkspaceId);
+    }
+}
+
+internal sealed class IssueCommentConfiguration : IEntityTypeConfiguration<IssueComment>
+{
+    public void Configure(EntityTypeBuilder<IssueComment> b)
+    {
+        b.ToTable("issue_comments");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.JiraCommentId).IsRequired().HasMaxLength(64);
+        b.Property(x => x.Author).IsRequired().HasMaxLength(200);
+        b.Property(x => x.Body).IsRequired();
+        b.HasOne<Issue>().WithMany().HasForeignKey(x => x.IssueId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.IssueId, x.JiraCommentId }).IsUnique();
+        b.HasIndex(x => x.WorkspaceId);
+    }
+}
+
+internal sealed class JiraSyncCheckpointConfiguration : IEntityTypeConfiguration<JiraSyncCheckpoint>
+{
+    public void Configure(EntityTypeBuilder<JiraSyncCheckpoint> b)
+    {
+        b.ToTable("jira_sync_checkpoints");
+        b.HasKey(x => new { x.WorkspaceId, x.ProjectKey });
+        b.Property(x => x.ProjectKey).HasMaxLength(64);
+        b.HasOne<Workspace>().WithMany().HasForeignKey(x => x.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

@@ -1,0 +1,67 @@
+{
+  "issues": [
+    {
+      "id": "19",
+      "key": "PAY-9",
+      "fields": {
+        "summary": "Many comments",
+        "description": {
+          "type": "doc",
+          "version": 1,
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Body of PAY-9"
+                }
+              ]
+            }
+          ]
+        },
+        "issuetype": {
+          "name": "Story",
+          "hierarchyLevel": 0
+        },
+        "status": {
+          "name": "In Progress"
+        },
+        "project": {
+          "key": "PAY"
+        },
+        "updated": "2024-05-01T10:00:00.000+0000",
+        "comment": {
+          "comments": [
+            {
+              "id": "1",
+              "author": {
+                "displayName": "A"
+              },
+              "created": "2024-05-02T08:30:00.000+0000",
+              "body": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "one"
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "total": 3,
+          "startAt": 0,
+          "maxResults": 1
+        }
+      }
+    }
+  ],
+  "isLast": true
+}

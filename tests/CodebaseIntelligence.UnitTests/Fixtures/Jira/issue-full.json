@@ -1,0 +1,157 @@
+{
+  "id": "11",
+  "key": "PAY-1",
+  "fields": {
+    "summary": "Pay by card",
+    "description": {
+      "type": "doc",
+      "version": 1,
+      "content": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Body of PAY-1"
+            }
+          ]
+        }
+      ]
+    },
+    "issuetype": {
+      "name": "Story",
+      "hierarchyLevel": 0
+    },
+    "status": {
+      "name": "In Progress"
+    },
+    "project": {
+      "key": "PAY"
+    },
+    "updated": "2024-05-01T10:00:00.000+0000",
+    "parent": {
+      "key": "PAY-100",
+      "fields": {
+        "summary": "Payments epic",
+        "issuetype": {
+          "name": "Epic",
+          "hierarchyLevel": 1
+        }
+      }
+    },
+    "issuelinks": [
+      {
+        "type": {
+          "name": "Blocks"
+        },
+        "outwardIssue": {
+          "key": "PAY-5"
+        }
+      }
+    ],
+    "comment": {
+      "comments": [
+        {
+          "id": "9001",
+          "author": {
+            "displayName": "Ada Lovelace"
+          },
+          "created": "2024-05-02T08:30:00.000+0000",
+          "body": {
+            "type": "doc",
+            "version": 1,
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Looks good"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "9002",
+          "author": {
+            "displayName": "Grace Hopper"
+          },
+          "created": "2024-05-03T09:15:00.000+0100",
+          "body": {
+            "type": "doc",
+            "version": 1,
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Needs a test"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "total": 2,
+      "startAt": 0,
+      "maxResults": 2
+    },
+    "customfield_10042": {
+      "type": "doc",
+      "version": 1,
+      "content": [
+        {
+          "type": "bulletList",
+          "content": [
+            {
+              "type": "listItem",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Card is charged once"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "listItem",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Receipt is emailed"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "listItem",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Declines show a clear message"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
