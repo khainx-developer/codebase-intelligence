@@ -66,6 +66,47 @@ namespace CodebaseIntelligence.Infrastructure.Persistence.Migrations
                     b.ToTable("api_keys", (string)null);
                 });
 
+            modelBuilder.Entity("CodebaseIntelligence.Domain.Access.ToolCallAudit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ApiKeyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ArgumentsJson")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("ToolName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApiKeyId");
+
+                    b.HasIndex("WorkspaceId", "OccurredAt");
+
+                    b.ToTable("tool_call_audit", (string)null);
+                });
+
             modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.IngestionJob", b =>
                 {
                     b.Property<Guid>("Id")
@@ -504,6 +545,15 @@ namespace CodebaseIntelligence.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("CodebaseIntelligence.Domain.Access.ApiKey", b =>
+                {
+                    b.HasOne("CodebaseIntelligence.Domain.Knowledge.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CodebaseIntelligence.Domain.Access.ToolCallAudit", b =>
                 {
                     b.HasOne("CodebaseIntelligence.Domain.Knowledge.Workspace", null)
                         .WithMany()

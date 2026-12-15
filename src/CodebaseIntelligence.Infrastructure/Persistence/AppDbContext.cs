@@ -22,6 +22,7 @@ public sealed class AppDbContext(
     public DbSet<Relationship> Relationships => Set<Relationship>();
     public DbSet<IngestionJob> IngestionJobs => Set<IngestionJob>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
+    public DbSet<ToolCallAudit> ToolCallAudits => Set<ToolCallAudit>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
         configurationBuilder.ConfigureKnowledgeConventions();
@@ -45,6 +46,8 @@ public sealed class AppDbContext(
         modelBuilder.Entity<Relationship>().HasQueryFilter(e =>
             ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
         modelBuilder.Entity<IngestionJob>().HasQueryFilter(e =>
+            ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
+        modelBuilder.Entity<ToolCallAudit>().HasQueryFilter(e =>
             ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
     }
 }

@@ -1,3 +1,4 @@
+using CodebaseIntelligence.Application.Abstractions.Query;
 using CodebaseIntelligence.Application.Abstractions.Registration;
 using CodebaseIntelligence.Domain.Common;
 using CodebaseIntelligence.Domain.Knowledge;
@@ -13,6 +14,9 @@ internal sealed class RepositoryService(
     TimeProvider time,
     IOptions<RegistrationOptions> registration) : IRepositoryService
 {
+    public const string RepositoryListCapWarning = "repository list was truncated at the maximum of 200.";
+
+    private const int ListCap = 200;
     public async Task<ServiceResult<RepositoryDto>> RegisterAsync(
         WorkspaceId workspace,
         string name,
@@ -74,6 +78,24 @@ internal sealed class RepositoryService(
             : new(ServiceOutcome.Ok, ToDto(repo), null);
     }
 
+    public async Task<ServiceResult<Page<RepositorySummaryDto>>> ListAsync(WorkspaceId workspace, CancellationToken ct)
+    {
+        var rows = await db.Repositories.AsNoTracking()
+            .Where(r => r.WorkspaceId == workspace)
+            .OrderBy(r => r.Name)
+            .ThenBy(r => r.Id)
+            .Take(ListCap + 1)
+            .ToListAsync(ct);
+
+        var truncated = rows.Count > ListCap;
+        var items = rows.Take(ListCap).Select(ToSummaryDto).ToList();
+        IReadOnlyList<string> warnings = truncated ? [RepositoryListCapWarning] : [];
+        return new(ServiceOutcome.Ok, new Page<RepositorySummaryDto>(items, null, truncated, warnings), null);
+    }
+
     private static RepositoryDto ToDto(Repository r) =>
         new(r.Id, r.WorkspaceId, r.Name, r.Location, r.DefaultBranch, r.LastIndexedCommit, r.CreatedAt);
+
+    private static RepositorySummaryDto ToSummaryDto(Repository r) =>
+        new(r.Id, r.Name, r.DefaultBranch, r.LastIndexedCommit);
 }

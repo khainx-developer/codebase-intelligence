@@ -101,3 +101,11 @@ public enum IngestionPhase
     Analyzing,
     Publishing,
 }
+
+public enum ToolCallOutcome
+{
+    Ok,
+    NotFound,
+    Invalid,
+    Error,
+}

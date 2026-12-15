@@ -2,7 +2,7 @@
 
 Derived from [codebase-intelligence-platform-architecture.md](../codebase-intelligence-platform-architecture.md). Platform: .NET 10, modular monolith, PostgreSQL.
 
-**Current focus:** M2 First vertical slice MCP (M1.5 done per ADRs [0017](decisions/0017-api-key-auth.md) and [0018](decisions/0018-query-api-paging-fts-depth.md); M1.4 done; M0 leftovers: structured logging config, Worker telemetry)
+**Current focus:** M2 First vertical slice MCP (in progress: MCP host, four tools, workspace auth and audit implemented and the full test suite passes; committing, PR with CI, independent review and the human-run manual agent validation are still open; M1.5 done per ADRs [0017](decisions/0017-api-key-auth.md) and [0018](decisions/0018-query-api-paging-fts-depth.md); M1.4 done; M0 leftovers: structured logging config, Worker telemetry)
 
 Strategy: vertical slices. The first target is the architecture doc's section 20 slice: two repos indexed, symbol search and dependency lookup exposed via API and MCP, tested with a real agent.
 
@@ -10,7 +10,7 @@ Strategy: vertical slices. The first target is the architecture doc's section 20
 
 - [ ] 0001 Deployment target for v1 (recommend: local / team-hosted via docker compose)
 - [x] 0002 Auth for the API/MCP in v1 — REST API keys per workspace ([ADR 0017](decisions/0017-api-key-auth.md)); OIDC later
-- [ ] 0003 MCP transport (recommend: Streamable HTTP, plus stdio for local use)
+- [x] 0003 MCP transport — Streamable HTTP only for M2 ([ADR 0003](decisions/0003-mcp-transport.md)); stdio deferred
 - [x] 0004 Symbol ID scheme (workspace + repo + documentation-comment ID; version-aware via commit)
 - [ ] 0005 Embedding provider and dimension (provider-neutral abstraction; pick one default)
 - [ ] 0006 Whether AI interpretations need human approval before reuse (recommend: stored as `proposed`, excluded from default results until accepted)
@@ -68,10 +68,10 @@ Goal: empty but correct skeleton that builds, tests, and runs Postgres locally.
 
 (Pulled forward from Phase 4 per architecture section 20.)
 
-- [ ] `CodebaseIntelligence.Mcp` host using the official C# MCP SDK
-- [ ] Tools: `list_repositories`, `search_code`, `get_symbol`, `get_dependencies`
-- [ ] Caller resolution and workspace authorization; audit log of tool calls
-- [ ] MCP tests via SDK client; schema and isolation tests
+- [x] `CodebaseIntelligence.Mcp` host using the official C# MCP SDK
+- [x] Tools: `list_repositories`, `search_code`, `get_symbol`, `get_dependencies`
+- [x] Caller resolution and workspace authorization; audit log of tool calls
+- [x] MCP tests via SDK client; schema and isolation tests
 - [ ] Manual validation with one real AI coding agent against the two repos; record findings
 
 **Exit:** An external agent answers real questions about the indexed repos through MCP with no domain logic in the MCP layer.

@@ -1,7 +1,9 @@
 using CodebaseIntelligence.Application.Abstractions;
+using CodebaseIntelligence.Application.Abstractions.Audit;
 using CodebaseIntelligence.Application.Abstractions.Ingestion;
 using CodebaseIntelligence.Application.Abstractions.Query;
 using CodebaseIntelligence.Application.Abstractions.Registration;
+using CodebaseIntelligence.Infrastructure.Access;
 using CodebaseIntelligence.Infrastructure.Artifacts;
 using CodebaseIntelligence.Infrastructure.Ingestion;
 using CodebaseIntelligence.Infrastructure.Persistence;
@@ -52,6 +54,7 @@ public static class DependencyInjection
         services.AddScoped<IKnowledgeReader, KnowledgeReader>();
         services.AddScoped<IRelationshipReader, RelationshipReader>();
         services.AddScoped<IKnowledgeQueryService, KnowledgeQueryService>();
+        services.AddScoped<IAuditLog, AuditLog>();
 
         return services;
     }

@@ -4,6 +4,7 @@ using CodebaseIntelligence.Api.Endpoints;
 using CodebaseIntelligence.Application.Abstractions.Access;
 using CodebaseIntelligence.Infrastructure;
 using CodebaseIntelligence.Infrastructure.Access;
+using CodebaseIntelligence.Mcp;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using OpenTelemetry;
@@ -15,6 +16,9 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddAccessControl(builder.Configuration);
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICallerContext, HttpCallerContext>();
+builder.Services.AddCodebaseIntelligenceMcp();
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
@@ -33,6 +37,14 @@ builder.Services.AddAuthorization(options =>
                 StringComparison.Ordinal)));
     options.AddPolicy(ApiKeyAuth.WorkspacePolicy, policy =>
         policy.AddRequirements(new WorkspaceAccessRequirement()));
+    options.AddPolicy(ApiKeyAuth.McpPolicy, policy =>
+        policy.RequireAssertion(ctx =>
+            string.Equals(
+                ctx.User.FindFirst(ApiKeyAuth.KindClaim)?.Value,
+                nameof(ApiKeyKind.Workspace),
+                StringComparison.Ordinal)
+            && ctx.User.FindFirst(ApiKeyAuth.WorkspaceClaim)?.Value is not null
+            && ctx.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value is not null));
 });
 
 builder.Services.AddOpenTelemetry()
@@ -58,6 +70,7 @@ app.MapRegistrationEndpoints();
 app.MapApiKeyEndpoints();
 app.MapIngestionEndpoints();
 app.MapQueryEndpoints();
+app.MapCodebaseIntelligenceMcp("/mcp").RequireAuthorization(ApiKeyAuth.McpPolicy);
 
 app.Run();
 

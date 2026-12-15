@@ -32,6 +32,12 @@ public readonly record struct ApiKeyId(Guid Value)
     public override string ToString() => Value.ToString();
 }
 
+public readonly record struct ToolCallAuditId(Guid Value)
+{
+    public static ToolCallAuditId New() => new(Guid.CreateVersion7());
+    public override string ToString() => Value.ToString();
+}
+
 /// <summary>Deterministic: repository + normalized path + ValidFromVersion; identifies one version span.</summary>
 public readonly record struct FileId(Guid Value)
 {

@@ -105,6 +105,21 @@ internal sealed class SymbolConfiguration : IEntityTypeConfiguration<Symbol>
     }
 }
 
+internal sealed class ToolCallAuditConfiguration : IEntityTypeConfiguration<ToolCallAudit>
+{
+    public void Configure(EntityTypeBuilder<ToolCallAudit> b)
+    {
+        b.ToTable("tool_call_audit");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.ToolName).IsRequired().HasMaxLength(64);
+        b.Property(x => x.ArgumentsJson).IsRequired().HasMaxLength(2048);
+        b.HasOne<Workspace>().WithMany().HasForeignKey(x => x.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.WorkspaceId, x.OccurredAt });
+        b.HasIndex(x => x.ApiKeyId);
+    }
+}
+
 internal sealed class ApiKeyConfiguration : IEntityTypeConfiguration<ApiKey>
 {
     public void Configure(EntityTypeBuilder<ApiKey> b)
