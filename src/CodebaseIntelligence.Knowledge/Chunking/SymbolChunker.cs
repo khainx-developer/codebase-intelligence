@@ -38,9 +38,16 @@ public static class SymbolChunker
         foreach (var sym in symbols.Where(s => Included.Contains(s.Kind)))
         {
             var lines = readLines(sym.Path);
+            // An artifact shorter than the stored evidence cannot be chunked with matching provenance;
+            // skip rather than emit a chunk whose end line disagrees with the symbol's evidence.
+            if (lines.Length < sym.EndLine)
+            {
+                continue;
+            }
+
             var startIdx = Math.Max(0, sym.StartLine - 1);
-            var endIdx = Math.Min(lines.Length - 1, sym.EndLine - 1);
-            if (startIdx > endIdx || lines.Length == 0)
+            var endIdx = sym.EndLine - 1;
+            if (startIdx > endIdx)
             {
                 continue;
             }

@@ -19,6 +19,41 @@ public sealed class KnowledgeIndexerTests
     private static readonly SymbolId Symbol = new(Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd"));
 
     [Fact]
+    public async Task Pem_key_split_across_chunks_never_reaches_store_or_embedding()
+    {
+        const string fileHash = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+        var pem = string.Join('\n',
+            "-----BEGIN RSA PRIVATE KEY-----",
+            "MIIEBODYLINEONEXXXXXXXXXXXXXXXXXX",
+            "MIIEBODYLINETWOXXXXXXXXXXXXXXXXXX",
+            "MIIEBODYLINETHREEXXXXXXXXXXXXXXX",
+            "-----END RSA PRIVATE KEY-----");
+        var store = new FakeStore();
+        var embedding = new FakeEmbedding();
+        var indexer = new KnowledgeIndexer(
+            store,
+            embedding,
+            new CodebaseIntelligence.Knowledge.Redaction.SecretRedactor(),
+            new FakeSummaries(),
+            new SummaryDraftValidator(),
+            new FakeInterpretations(),
+            new FakeArtifacts(fileHash, pem),
+            Options.Create(new ChunkingOptions { MaxChunkChars = 60 }),
+            TimeProvider.System,
+            NullLogger<KnowledgeIndexer>.Instance);
+        store.Symbols =
+        [
+            new(Symbol, SymbolKind.Class, "Keys", "App.Keys", File, "Keys.cs", "sha", 1, 5, fileHash),
+        ];
+
+        await indexer.IndexRepositoryAsync(new RepositoryToIndex(Workspace, Repository, 7, "sha"), CancellationToken.None);
+
+        Assert.True(pem.Length > 60, "the raw key must exceed the chunk limit so the old split-then-redact order would break it");
+        Assert.All(store.UpsertedChunks, c => Assert.DoesNotContain("MIIEBODY", c.Text, StringComparison.Ordinal));
+        Assert.All(embedding.Seen, t => Assert.DoesNotContain("MIIEBODY", t, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task IndexRepositoryAsync_redacts_chunks_and_upserts_valid_summaries()
     {
         const string fileHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -36,6 +71,7 @@ public sealed class KnowledgeIndexerTests
             interpretations,
             artifacts,
             Options.Create(new ChunkingOptions { MaxChunkChars = 8000 }),
+            TimeProvider.System,
             NullLogger<KnowledgeIndexer>.Instance);
 
         store.Symbols =
@@ -120,15 +156,21 @@ public sealed class KnowledgeIndexerTests
             WasCalled = true;
             return text.Replace("leakedsecretvalue12345", "[REDACTED]", StringComparison.Ordinal);
         }
+
+        public string[] RedactLines(string[] lines) => lines.Select(Redact).ToArray();
     }
 
     private sealed class FakeEmbedding : IEmbeddingProvider
     {
+        public List<string> Seen { get; } = [];
         public string Model => "test";
         public int Dimension => EmbeddingOptions.RequiredDimension;
 
-        public Task<IReadOnlyList<float[]>> EmbedAsync(IReadOnlyList<string> texts, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<float[]>>(texts.Select(_ => new float[Dimension]).ToList());
+        public Task<IReadOnlyList<float[]>> EmbedAsync(IReadOnlyList<string> texts, CancellationToken ct)
+        {
+            Seen.AddRange(texts);
+            return Task.FromResult<IReadOnlyList<float[]>>(texts.Select(_ => new float[Dimension]).ToList());
+        }
     }
 
     private sealed class FakeSummaries : ISummaryGenerator

@@ -13,6 +13,23 @@ public sealed class SymbolChunkerTests
     private static readonly SymbolId ClassId = new(Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd"));
 
     [Fact]
+    public void Symbol_longer_than_its_artifact_is_skipped_rather_than_chunked_with_wrong_provenance()
+    {
+        var symbols = new[] { Sym(ClassId, SymbolKind.Class, "Customer", 1, 5) };
+
+        var chunks = SymbolChunker.Chunk(
+            Workspace,
+            Repository,
+            version: 1,
+            commitSha: "abc",
+            symbols,
+            _ => ["line1", "line2", "line3"],
+            maxChars: 8000);
+
+        Assert.Empty(chunks);
+    }
+
+    [Fact]
     public void Chunk_includes_supported_kinds_and_skips_namespace()
     {
         var symbols = new[]

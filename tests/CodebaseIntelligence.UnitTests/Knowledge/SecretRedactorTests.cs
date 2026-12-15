@@ -15,6 +15,27 @@ public sealed class SecretRedactorTests
     }
 
     [Fact]
+    public void RedactLines_masks_every_line_of_a_pem_block_and_keeps_line_count()
+    {
+        string[] lines =
+        [
+            "public class Keys {",
+            "-----BEGIN RSA PRIVATE KEY-----",
+            "MIIEBODYLINEONE",
+            "MIIEBODYLINETWO",
+            "-----END RSA PRIVATE KEY-----",
+            "}",
+        ];
+
+        var result = _redactor.RedactLines(lines);
+
+        Assert.Equal(lines.Length, result.Length);
+        Assert.Equal("public class Keys {", result[0]);
+        Assert.All(result[1..5], line => Assert.DoesNotContain("MIIEBODY", line, StringComparison.Ordinal));
+        Assert.Equal("}", result[5]);
+    }
+
+    [Fact]
     public void Redact_api_key_assignment()
     {
         var result = _redactor.Redact("config api_key: supersecretvalue12345");

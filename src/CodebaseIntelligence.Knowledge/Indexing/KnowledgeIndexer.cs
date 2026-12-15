@@ -18,6 +18,7 @@ internal sealed class KnowledgeIndexer(
     IInterpretationStore interpretationStore,
     IArtifactStore artifacts,
     IOptions<ChunkingOptions> chunkingOptions,
+    TimeProvider time,
     ILogger<KnowledgeIndexer> logger)
 {
     public async Task IndexRepositoryAsync(RepositoryToIndex repo, CancellationToken ct)
@@ -39,7 +40,7 @@ internal sealed class KnowledgeIndexer(
 
             using var reader = new StreamReader(stream, Encoding.UTF8);
             var content = await reader.ReadToEndAsync(ct);
-            fileLines[path] = content.Replace("\r\n", "\n").Split('\n');
+            fileLines[path] = redactor.RedactLines(content.Replace("\r\n", "\n").Split('\n'));
         }
 
         var maxChars = chunkingOptions.Value.MaxChunkChars;
@@ -62,7 +63,7 @@ internal sealed class KnowledgeIndexer(
             }
 
             using var reader = new StreamReader(stream, Encoding.UTF8);
-            var content = await reader.ReadToEndAsync(ct);
+            var content = string.Join('\n', redactor.RedactLines((await reader.ReadToEndAsync(ct)).Split('\n')));
             chunks.AddRange(MarkdownChunker.Chunk(
                 repo.WorkspaceId,
                 repo.RepositoryId,
@@ -172,7 +173,7 @@ internal sealed class KnowledgeIndexer(
                 KnowledgeVersion = repo.PublishedVersion,
                 CommitSha = repo.CommitSha,
                 Status = InterpretationStatus.Proposed,
-                GeneratedAt = DateTimeOffset.UtcNow,
+                GeneratedAt = time.GetUtcNow(),
             };
             await interpretationStore.UpsertAsync(interpretation, ct);
         }
