@@ -4,7 +4,9 @@ using CodebaseIntelligence.Api.Endpoints;
 using CodebaseIntelligence.Application.Abstractions.Access;
 using CodebaseIntelligence.Infrastructure;
 using CodebaseIntelligence.Infrastructure.Access;
+using CodebaseIntelligence.Knowledge;
 using CodebaseIntelligence.Mcp;
+using CodebaseIntelligence.Retrieval;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using OpenTelemetry;
@@ -15,6 +17,8 @@ using OpenTelemetry.Trace;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddKnowledge(builder.Configuration);
+builder.Services.AddRetrieval();
 builder.Services.AddAccessControl(builder.Configuration);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICallerContext, HttpCallerContext>();

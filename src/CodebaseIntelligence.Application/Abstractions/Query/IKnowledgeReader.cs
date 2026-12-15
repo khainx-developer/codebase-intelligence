@@ -1,3 +1,4 @@
+using CodebaseIntelligence.Application.Abstractions.Retrieval;
 using CodebaseIntelligence.Domain.Common;
 
 namespace CodebaseIntelligence.Application.Abstractions.Query;
@@ -88,6 +89,20 @@ public interface IKnowledgeReader
         CancellationToken ct);
 
     Task<SymbolDetailRow?> GetSymbolAsync(WorkspaceId ws, SymbolId id, CancellationToken ct);
+
+    Task<IReadOnlyList<SymbolHit>> FindExactAsync(
+        WorkspaceId ws,
+        ChunkScope scope,
+        string identifier,
+        int limit,
+        CancellationToken ct);
+
+    Task<IReadOnlyList<SymbolHit>> SearchSymbolsAnyTermAsync(
+        WorkspaceId ws,
+        ChunkScope scope,
+        string orQuery,
+        int limit,
+        CancellationToken ct);
 }
 
 public interface IRelationshipReader

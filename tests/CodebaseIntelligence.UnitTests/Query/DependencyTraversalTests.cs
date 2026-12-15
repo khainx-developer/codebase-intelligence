@@ -1,5 +1,6 @@
 using CodebaseIntelligence.Application.Abstractions.Query;
 using CodebaseIntelligence.Application.Abstractions.Registration;
+using CodebaseIntelligence.Application.Abstractions.Retrieval;
 using CodebaseIntelligence.Domain.Common;
 
 namespace CodebaseIntelligence.UnitTests.Query;
@@ -86,6 +87,12 @@ public sealed class DependencyTraversalTests
             throw new NotImplementedException();
 
         public Task<IReadOnlyList<FileRow>> FindFilesAsync(WorkspaceId ws, string? tsQuery, FileFilter filter, FileSortKey? after, int take, CancellationToken ct) =>
+            throw new NotImplementedException();
+
+        public Task<IReadOnlyList<SymbolHit>> FindExactAsync(WorkspaceId ws, ChunkScope scope, string identifier, int limit, CancellationToken ct) =>
+            throw new NotImplementedException();
+
+        public Task<IReadOnlyList<SymbolHit>> SearchSymbolsAnyTermAsync(WorkspaceId ws, ChunkScope scope, string orQuery, int limit, CancellationToken ct) =>
             throw new NotImplementedException();
     }
 

@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Build.Framework" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CodebaseIntelligence.IntegrationTests\CodebaseIntelligence.IntegrationTests.csproj" />
+    <ProjectReference Include="..\..\src\CodebaseIntelligence.Application\CodebaseIntelligence.Application.csproj" />
+    <ProjectReference Include="..\..\src\CodebaseIntelligence.Infrastructure\CodebaseIntelligence.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\CodebaseIntelligence.Api\CodebaseIntelligence.Api.csproj" />
+    <ProjectReference Include="..\..\src\CodebaseIntelligence.Knowledge\CodebaseIntelligence.Knowledge.csproj" />
+    <ProjectReference Include="..\..\src\CodebaseIntelligence.Retrieval\CodebaseIntelligence.Retrieval.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Dataset\questions.v1.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

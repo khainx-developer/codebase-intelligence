@@ -75,3 +75,30 @@ public readonly record struct RelationshipId(Guid Value)
 
     public override string ToString() => Value.ToString();
 }
+
+public readonly record struct ChunkId(Guid Value)
+{
+    public static ChunkId For(
+        RepositoryId repository,
+        ChunkKind kind,
+        string symbolIdOrNormalizedPath,
+        string? headingPathOrOccurrence,
+        int partIndex) =>
+        new(DeterministicId.From(
+            "chunk",
+            repository.ToString(),
+            kind.ToString(),
+            symbolIdOrNormalizedPath,
+            headingPathOrOccurrence ?? string.Empty,
+            partIndex.ToString(CultureInfo.InvariantCulture)));
+
+    public override string ToString() => Value.ToString();
+}
+
+public readonly record struct InterpretationId(Guid Value)
+{
+    public static InterpretationId For(string subjectKey, string promptId, string promptVersion, string inputHash) =>
+        new(DeterministicId.From("interpretation", subjectKey, promptId, promptVersion, inputHash));
+
+    public override string ToString() => Value.ToString();
+}

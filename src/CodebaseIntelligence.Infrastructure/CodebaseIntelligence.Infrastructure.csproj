@@ -3,6 +3,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="CodebaseIntelligence.UnitTests" />
     <InternalsVisibleTo Include="CodebaseIntelligence.IntegrationTests" />
+    <InternalsVisibleTo Include="CodebaseIntelligence.EvaluationTests" />
   </ItemGroup>
 
   <ItemGroup>

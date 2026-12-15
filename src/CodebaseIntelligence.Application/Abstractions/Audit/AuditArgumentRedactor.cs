@@ -18,6 +18,9 @@ public static partial class AuditArgumentRedactor
         "language",
         "symbolId",
         "depth",
+        "question",
+        "tokenBudget",
+        "includeProposed",
     };
 
     public static IReadOnlySet<string> AllowedArguments => Allowed;

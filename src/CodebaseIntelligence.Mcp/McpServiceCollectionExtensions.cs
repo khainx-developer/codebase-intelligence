@@ -14,6 +14,7 @@ public static class McpServiceCollectionExtensions
         services.AddMcpServer()
             .WithHttpTransport(options => options.Stateless = true)
             .WithTools<KnowledgeTools>(McpJsonOptions.Serializer)
+            .WithTools<ArchitectureTools>(McpJsonOptions.Serializer)
             .WithRequestFilters(filters => filters.AddCallToolFilter(AuditCallToolFilter.Apply));
         return services;
     }

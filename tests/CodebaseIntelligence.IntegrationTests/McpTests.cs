@@ -21,7 +21,9 @@ public sealed class McpTests(ApiFactory factory) : IClassFixture<ApiFactory>
         await using var client = await McpTestSupport.ConnectAsync(factory, key, Ct);
         var tools = await client.ListToolsAsync(cancellationToken: Ct);
         var names = tools.Select(t => t.Name).OrderBy(n => n).ToArray();
-        Assert.Equal(["get_dependencies", "get_symbol", "list_repositories", "search_code"], names);
+        Assert.Equal(
+            ["get_architecture", "get_dependencies", "get_knowledge_context", "get_symbol", "list_repositories", "search_code"],
+            names);
         foreach (var tool in tools)
         {
             Assert.False(string.IsNullOrWhiteSpace(tool.Description));
