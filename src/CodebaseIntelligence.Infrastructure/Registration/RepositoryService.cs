@@ -83,6 +83,7 @@ internal sealed class RepositoryService(
         var rows = await db.Repositories.AsNoTracking()
             .Where(r => r.WorkspaceId == workspace)
             .OrderBy(r => r.Name)
+            .ThenBy(r => r.Id)
             .Take(ListCap + 1)
             .ToListAsync(ct);
 

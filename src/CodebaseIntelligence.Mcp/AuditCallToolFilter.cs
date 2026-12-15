@@ -8,7 +8,7 @@ using ModelContextProtocol.Server;
 
 namespace CodebaseIntelligence.Mcp;
 
-internal static class AuditCallToolFilter
+internal sealed class AuditCallToolFilter
 {
     private static readonly TimeSpan AuditWriteTimeout = TimeSpan.FromSeconds(5);
 
@@ -21,7 +21,7 @@ internal static class AuditCallToolFilter
             var recorder = services.GetRequiredService<ToolOutcomeRecorder>();
             var caller = services.GetRequiredService<ICallerContext>();
             var auditLog = services.GetRequiredService<IAuditLog>();
-            var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("CodebaseIntelligence.Mcp.Audit");
+            var logger = services.GetRequiredService<ILogger<AuditCallToolFilter>>();
 
             var start = time.GetTimestamp();
             CallToolResult result;

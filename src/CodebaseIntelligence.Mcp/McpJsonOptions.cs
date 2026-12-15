@@ -28,7 +28,9 @@ internal static class McpJsonOptions
     private sealed class StrongIdJsonConverter<T>(Func<T, Guid> get, Func<Guid, T> create) : JsonConverter<T>
     {
         public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
-            create(Guid.Parse(reader.GetString()!));
+            Guid.TryParse(reader.GetString(), out var guid)
+                ? create(guid)
+                : throw new JsonException("Expected a GUID string.");
 
         public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options) =>
             writer.WriteStringValue(get(value));
