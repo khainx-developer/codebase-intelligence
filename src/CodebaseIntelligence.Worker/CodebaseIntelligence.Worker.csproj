@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\CodebaseIntelligence.Application\CodebaseIntelligence.Application.csproj" />
     <ProjectReference Include="..\CodebaseIntelligence.Infrastructure\CodebaseIntelligence.Infrastructure.csproj" />
+    <ProjectReference Include="..\CodebaseIntelligence.Connectors.Jira\CodebaseIntelligence.Connectors.Jira.csproj" />
     <ProjectReference Include="..\CodebaseIntelligence.Knowledge\CodebaseIntelligence.Knowledge.csproj" />
     <ProjectReference Include="..\CodebaseIntelligence.Ingestion\CodebaseIntelligence.Ingestion.csproj" />
     <ProjectReference Include="..\CodebaseIntelligence.Analysis.DotNet\CodebaseIntelligence.Analysis.DotNet.csproj" />

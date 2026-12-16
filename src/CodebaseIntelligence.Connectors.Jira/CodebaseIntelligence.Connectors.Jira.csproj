@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CodebaseIntelligence.UnitTests" />
+    <InternalsVisibleTo Include="CodebaseIntelligence.IntegrationTests" />
+    <InternalsVisibleTo Include="CodebaseIntelligence.Worker" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CodebaseIntelligence.Domain\CodebaseIntelligence.Domain.csproj" />
+    <ProjectReference Include="..\CodebaseIntelligence.Application\CodebaseIntelligence.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+  </ItemGroup>
+
+</Project>

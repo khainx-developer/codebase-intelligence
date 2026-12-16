@@ -5,6 +5,7 @@ public enum EntityKind
     Repository,
     File,
     Symbol,
+    Issue,
 }
 
 public enum SourceLanguage
@@ -53,6 +54,11 @@ public enum RelationshipType
     Imports,
     Exposes,
     Tests,
+
+    // Jira edges run outward from the issue that holds the reference: its epic, its parent, a linked issue.
+    EpicOf,
+    ParentOf,
+    LinksTo,
 }
 
 /// <summary>How a piece of knowledge came to exist. Facts and AI interpretations are never mixed.</summary>
@@ -61,6 +67,9 @@ public enum Origin
     Deterministic,
     SourceLink,
     AiInferred,
+
+    /// <summary>Deterministic fact read from a non-Git source system such as Jira.</summary>
+    SourceSystem,
 }
 
 public enum Confidence

@@ -102,3 +102,30 @@ public readonly record struct InterpretationId(Guid Value)
 
     public override string ToString() => Value.ToString();
 }
+
+/// <summary>Deterministic: workspace + Jira issue key.</summary>
+public readonly record struct IssueId(Guid Value)
+{
+    public static IssueId For(WorkspaceId workspace, string jiraKey) =>
+        new(DeterministicId.From("issue", workspace.ToString(), jiraKey));
+
+    public override string ToString() => Value.ToString();
+}
+
+/// <summary>Deterministic: issue + zero-based position in the Acceptance Criteria field.</summary>
+public readonly record struct AcceptanceCriterionId(Guid Value)
+{
+    public static AcceptanceCriterionId For(IssueId issue, int ordinal) =>
+        new(DeterministicId.From("acceptance-criterion", issue.ToString(), ordinal.ToString(CultureInfo.InvariantCulture)));
+
+    public override string ToString() => Value.ToString();
+}
+
+/// <summary>Deterministic: issue + Jira comment id.</summary>
+public readonly record struct IssueCommentId(Guid Value)
+{
+    public static IssueCommentId For(IssueId issue, string jiraCommentId) =>
+        new(DeterministicId.From("issue-comment", issue.ToString(), jiraCommentId));
+
+    public override string ToString() => Value.ToString();
+}

@@ -2,7 +2,7 @@
 
 Derived from [codebase-intelligence-platform-architecture.md](../codebase-intelligence-platform-architecture.md). Platform: .NET 10, modular monolith, PostgreSQL.
 
-**Current focus:** M4 Jira and document connectors. M2 manual agent validation still open. M3 semantic knowledge and retrieval is complete (see [ADR 0022](decisions/0022-m3-retrieval-storage-and-ranking.md), [ADR 0023](decisions/0023-mcp-audit-m3-tool-arguments.md)).
+**Current focus:** M4 Jira and document connectors. The Jira connector (slice 1) is done; the document connector, linking, cross-source search and MCP tools are next. M2 manual agent validation still open. M3 semantic knowledge and retrieval is complete (see [ADR 0022](decisions/0022-m3-retrieval-storage-and-ranking.md), [ADR 0023](decisions/0023-mcp-audit-m3-tool-arguments.md)).
 
 Strategy: vertical slices. The first target is the architecture doc's section 20 slice: two repos indexed, symbol search and dependency lookup exposed via API and MCP, tested with a real agent.
 
@@ -91,9 +91,9 @@ Goal: empty but correct skeleton that builds, tests, and runs Postgres locally.
 
 ## M4 — Phase 3: Jira and documents
 
-- [ ] Jira connector (auth mode per ADR), issues, epics, links, acceptance criteria, comments in scope
+- [x] Jira connector (auth mode per ADR), issues, epics, links, acceptance criteria, comments in scope ([ADR 0024](decisions/0024-jira-cloud-api-token-auth.md))
 - [ ] Document connector: Markdown first, then Word/PDF; section splitting, versions, hashes
-- [ ] Canonical entities: Issue, AcceptanceCriterion, Document, Section
+- [ ] Canonical entities: Issue, AcceptanceCriterion, Document, Section (Issue and AcceptanceCriterion done with the Jira connector; Document and Section pending)
 - [ ] Linking: explicit Jira keys (commits, branches, PRs), doc links, source comments; candidate links with provenance + confidence
 - [ ] Cross-source search; issue context assembly
 - [ ] MCP: `search_requirements`, `get_issue_context`, `get_related_issues`, `search_documentation`, `get_document_section`
