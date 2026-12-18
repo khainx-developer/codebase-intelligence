@@ -6,6 +6,13 @@ public enum EntityKind
     File,
     Symbol,
     Issue,
+
+    // Link sources. Commits, branches and pull requests have no entity row of their own; their ids come from LinkSourceIds.
+    Commit,
+    Branch,
+    PullRequest,
+    Document,
+    Section,
 }
 
 public enum SourceLanguage
@@ -59,6 +66,10 @@ public enum RelationshipType
     EpicOf,
     ParentOf,
     LinksTo,
+
+    // Explicit links: a source states a Jira key or a repository file path outright.
+    MentionsIssue,
+    MentionsFile,
 }
 
 /// <summary>How a piece of knowledge came to exist. Facts and AI interpretations are never mixed.</summary>

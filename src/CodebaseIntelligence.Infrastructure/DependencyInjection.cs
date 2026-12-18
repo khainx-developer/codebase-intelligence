@@ -4,15 +4,18 @@ using CodebaseIntelligence.Application.Abstractions.Documents;
 using CodebaseIntelligence.Application.Abstractions.Ingestion;
 using CodebaseIntelligence.Application.Abstractions.Jira;
 using CodebaseIntelligence.Application.Abstractions.Knowledge;
+using CodebaseIntelligence.Application.Abstractions.Linking;
 using CodebaseIntelligence.Application.Abstractions.Query;
 using CodebaseIntelligence.Application.Abstractions.Registration;
 using CodebaseIntelligence.Application.Abstractions.Retrieval;
+using CodebaseIntelligence.Application.Linking;
 using CodebaseIntelligence.Infrastructure.Access;
 using CodebaseIntelligence.Infrastructure.Artifacts;
 using CodebaseIntelligence.Infrastructure.Documents;
 using CodebaseIntelligence.Infrastructure.Ingestion;
 using CodebaseIntelligence.Infrastructure.Jira;
 using CodebaseIntelligence.Infrastructure.Knowledge;
+using CodebaseIntelligence.Infrastructure.Linking;
 using CodebaseIntelligence.Infrastructure.Persistence;
 using CodebaseIntelligence.Infrastructure.Query;
 using CodebaseIntelligence.Infrastructure.Registration;
@@ -69,6 +72,8 @@ public static class DependencyInjection
         services.AddScoped<IGraphReader, GraphReader>();
         services.AddScoped<IIssueStore, IssueStore>();
         services.AddScoped<IDocumentStore, DocumentStore>();
+        services.AddScoped<ILinkStore, LinkStore>();
+        services.AddScoped<IExplicitLinkService, ExplicitLinkService>();
 
         return services;
     }

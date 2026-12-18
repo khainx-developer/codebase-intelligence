@@ -1,0 +1,270 @@
+using System.Globalization;
+using CodebaseIntelligence.Application.Abstractions.Linking;
+using CodebaseIntelligence.Domain.Common;
+
+namespace CodebaseIntelligence.Application.Linking;
+
+public sealed class ExplicitLinkService(ILinkStore store) : IExplicitLinkService
+{
+    private const string RefsHeads = "refs/heads/";
+
+    public async Task<LinkResult> LinkGitAsync(GitLinkInput input, CancellationToken ct)
+    {
+        EnforceCap(input.Commits.Count, "commits");
+        EnforceCap(input.BranchNames.Count, "branches");
+        EnforceCap(input.PullRequests.Count, "pull requests");
+
+        var run = new Run(input.Workspace, input.Repository);
+        var repository = input.Repository.ToString();
+
+        foreach (var commit in input.Commits)
+        {
+            run.AddJiraMentions(
+                EntityKind.Commit,
+                LinkSourceIds.ForCommit(repository, commit.Sha),
+                null,
+                commit.Message,
+                (key, startLine) => new LinkEvidence(repository, EntityKind.Commit, commit.Sha, null, commit.Sha, startLine, startLine, key));
+        }
+
+        foreach (var rawName in input.BranchNames)
+        {
+            var name = rawName.StartsWith(RefsHeads, StringComparison.Ordinal) ? rawName[RefsHeads.Length..] : rawName;
+            run.AddJiraMentions(
+                EntityKind.Branch,
+                LinkSourceIds.ForBranch(repository, name),
+                null,
+                name,
+                (key, startLine) => new LinkEvidence(repository, EntityKind.Branch, name, null, null, startLine, startLine, key));
+        }
+
+        foreach (var pr in input.PullRequests)
+        {
+            var reference = "#" + pr.Number.ToString(CultureInfo.InvariantCulture);
+
+            // The title is line 1 and the body starts on line 2.
+            var text = pr.Body is null ? pr.Title : pr.Title + "\n" + pr.Body;
+            run.AddJiraMentions(
+                EntityKind.PullRequest,
+                LinkSourceIds.ForPullRequest(repository, pr.Number),
+                null,
+                text,
+                (key, startLine) => new LinkEvidence(repository, EntityKind.PullRequest, reference, null, null, startLine, startLine, key));
+        }
+
+        return await FinishAsync(run, ct);
+    }
+
+    public async Task<LinkResult> LinkDocumentsAsync(
+        WorkspaceId workspace,
+        RepositoryId repository,
+        IReadOnlyList<DocumentLinkInput> documents,
+        CancellationToken ct)
+    {
+        EnforceCap(documents.Count, "documents");
+
+        var run = new Run(workspace, repository);
+        var repositoryText = repository.ToString();
+
+        foreach (var document in documents)
+        {
+            var info = await store.GetDocumentAsync(workspace, repository, document.SourcePath, ct);
+            if (info is null)
+            {
+                run.Warn($"Skipped links for {document.SourcePath}: no active stored document.");
+                continue;
+            }
+
+            // Line numbers only mean something against the exact text the sections were split from.
+            if (!string.Equals(info.ContentHash, document.ContentHash, StringComparison.Ordinal))
+            {
+                run.Warn($"Skipped links for {document.SourcePath}: the stored document changed since it was read.");
+                continue;
+            }
+
+            var text = run.Cap(document.NormalizedText, document.SourcePath);
+            var path = DeterministicId.NormalizePath(document.SourcePath);
+
+            (EntityKind Kind, Guid Id) SourceAt(int line)
+            {
+                var section = info.Sections.FirstOrDefault(s => s.Level > 0 && s.StartLine <= line && line <= s.EndLine);
+                return section is null ? (EntityKind.Document, info.Id.Value) : (EntityKind.Section, section.Id.Value);
+            }
+
+            foreach (var (key, line) in JiraKeyExtractor.Extract(text))
+            {
+                var (kind, id) = SourceAt(line);
+                run.AddJiraMention(
+                    kind,
+                    id,
+                    info.Version,
+                    key,
+                    new LinkEvidence(repositoryText, kind, path, info.Version, null, line, line, key));
+            }
+
+            var mentions = MarkdownPathExtractor.Extract(text);
+            if (mentions.Count == 0)
+            {
+                continue;
+            }
+
+            var files = await store.GetIndexedFilesAsync(workspace, repository, mentions.Select(m => m.Path).Distinct(StringComparer.Ordinal).ToArray(), ct);
+            foreach (var (mentionedPath, line) in mentions)
+            {
+                var (kind, id) = SourceAt(line);
+                files.TryGetValue(mentionedPath, out var fileId);
+                run.AddPathMention(
+                    kind,
+                    id,
+                    info.Version,
+                    mentionedPath,
+                    fileId == Guid.Empty ? null : fileId,
+                    new LinkEvidence(repositoryText, kind, path, info.Version, null, line, line, null));
+            }
+        }
+
+        return await FinishAsync(run, ct);
+    }
+
+    private async Task<LinkResult> FinishAsync(Run run, CancellationToken ct)
+    {
+        var known = await store.GetKnownProjectKeysAsync(run.Workspace, ct);
+
+        var unknownPrefixes = new SortedSet<string>(StringComparer.Ordinal);
+        var jira = new List<Pending>();
+        foreach (var pending in run.Pending.Where(p => p.Type == RelationshipType.MentionsIssue))
+        {
+            var prefix = JiraKeyExtractor.ProjectOf(pending.TargetKey);
+            if (known.Contains(prefix))
+            {
+                jira.Add(pending);
+            }
+            else
+            {
+                unknownPrefixes.Add(prefix);
+            }
+        }
+
+        if (unknownPrefixes.Count > 0)
+        {
+            run.Warn("Ignored key-like text with unknown Jira project prefixes: " + string.Join(", ", unknownPrefixes) + ".");
+        }
+
+        var existing = jira.Count == 0
+            ? new HashSet<string>(StringComparer.Ordinal)
+            : (await store.GetExistingIssueKeysAsync(run.Workspace, jira.Select(p => p.TargetKey).Distinct(StringComparer.Ordinal).ToArray(), ct)).ToHashSet(StringComparer.Ordinal);
+
+        var records = new List<LinkRecord>();
+        var resolved = 0;
+        var unresolved = 0;
+        foreach (var pending in jira)
+        {
+            if (existing.Contains(pending.TargetKey))
+            {
+                resolved++;
+                records.Add(pending.ToRecord(run.Repository, EntityKind.Issue, IssueId.For(run.Workspace, pending.TargetKey).Value));
+            }
+            else
+            {
+                unresolved++;
+                records.Add(pending.ToRecord(run.Repository, null, null));
+            }
+        }
+
+        var unresolvedPaths = new List<string>();
+        foreach (var pending in run.Pending.Where(p => p.Type == RelationshipType.MentionsFile))
+        {
+            if (pending.TargetId is { } fileId)
+            {
+                records.Add(pending.ToRecord(run.Repository, EntityKind.File, fileId));
+            }
+            else
+            {
+                unresolvedPaths.Add(pending.TargetKey);
+            }
+        }
+
+        if (unresolvedPaths.Count > 0)
+        {
+            var sample = string.Join(", ", unresolvedPaths.Distinct(StringComparer.Ordinal).Take(5));
+            run.Warn($"{unresolvedPaths.Count} path mention(s) match no indexed file and were not stored, for example: {sample}.");
+        }
+
+        var stored = records.Count == 0 ? 0 : await store.SaveLinksAsync(run.Workspace, records, ct);
+        return new LinkResult(stored, resolved, unresolved, unknownPrefixes.Count, unresolvedPaths.Count, run.Warnings);
+    }
+
+    private static void EnforceCap(int count, string what)
+    {
+        if (count > LinkLimits.MaxItemsPerCall)
+        {
+            throw new ArgumentException($"At most {LinkLimits.MaxItemsPerCall} {what} may be linked in one call.");
+        }
+    }
+
+    private sealed record Pending(
+        EntityKind SourceKind,
+        Guid SourceId,
+        int? SourceVersion,
+        RelationshipType Type,
+        string TargetKey,
+        Guid? TargetId,
+        LinkEvidence Evidence)
+    {
+        public LinkRecord ToRecord(RepositoryId repository, EntityKind? targetKind, Guid? targetId) =>
+            new(repository, SourceKind, SourceId, SourceVersion, Type, TargetKey, targetKind, targetId, Evidence);
+    }
+
+    private sealed class Run(WorkspaceId workspace, RepositoryId repository)
+    {
+        // First occurrence wins, so a key repeated in one source keeps its first line.
+        private readonly Dictionary<(EntityKind, Guid, RelationshipType, string), Pending> _byKey = [];
+        private readonly List<string> _warnings = [];
+
+        public WorkspaceId Workspace { get; } = workspace;
+        public RepositoryId Repository { get; } = repository;
+        public IEnumerable<Pending> Pending => _byKey.Values;
+        public IReadOnlyList<string> Warnings => _warnings;
+
+        public void Warn(string message)
+        {
+            if (_warnings.Count < LinkLimits.MaxWarnings)
+            {
+                _warnings.Add(message);
+            }
+        }
+
+        public string Cap(string text, string name)
+        {
+            if (text.Length <= LinkLimits.MaxTextChars)
+            {
+                return text;
+            }
+
+            Warn($"Only the first {LinkLimits.MaxTextChars} characters of {name} were scanned.");
+            return text[..LinkLimits.MaxTextChars];
+        }
+
+        public void AddJiraMentions(
+            EntityKind sourceKind,
+            Guid sourceId,
+            int? sourceVersion,
+            string text,
+            Func<string, int, LinkEvidence> evidence)
+        {
+            foreach (var (key, line) in JiraKeyExtractor.Extract(Cap(text, sourceKind.ToString())))
+            {
+                AddJiraMention(sourceKind, sourceId, sourceVersion, key, evidence(key, line));
+            }
+        }
+
+        public void AddJiraMention(EntityKind sourceKind, Guid sourceId, int? sourceVersion, string key, LinkEvidence evidence) =>
+            Add(new Pending(sourceKind, sourceId, sourceVersion, RelationshipType.MentionsIssue, key, null, evidence));
+
+        public void AddPathMention(EntityKind sourceKind, Guid sourceId, int? sourceVersion, string path, Guid? fileId, LinkEvidence evidence) =>
+            Add(new Pending(sourceKind, sourceId, sourceVersion, RelationshipType.MentionsFile, path, fileId, evidence));
+
+        private void Add(Pending pending) =>
+            _byKey.TryAdd((pending.SourceKind, pending.SourceId, pending.Type, pending.TargetKey), pending);
+    }
+}

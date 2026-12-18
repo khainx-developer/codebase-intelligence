@@ -73,6 +73,27 @@ public readonly record struct RelationshipId(Guid Value)
             targetId?.ToString() ?? string.Empty,
             targetExternalKey ?? string.Empty));
 
+    /// <summary>
+    /// Id of an explicit link. It never depends on whether the target is resolved, so a Jira key that resolves later
+    /// keeps the same row. <paramref name="sourceVersion"/> is the document version, or null for git sources
+    /// (the commit sha is already inside <paramref name="sourceId"/>).
+    /// </summary>
+    public static RelationshipId ForLink(
+        WorkspaceId workspace,
+        EntityKind sourceKind,
+        Guid sourceId,
+        int? sourceVersion,
+        RelationshipType type,
+        string targetKey) =>
+        new(DeterministicId.From(
+            "relationship-link",
+            workspace.ToString(),
+            sourceKind.ToString(),
+            sourceId.ToString(),
+            sourceVersion?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+            type.ToString(),
+            targetKey));
+
     public override string ToString() => Value.ToString();
 }
 

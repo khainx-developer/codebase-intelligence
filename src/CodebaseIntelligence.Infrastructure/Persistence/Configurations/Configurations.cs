@@ -152,12 +152,18 @@ internal sealed class RelationshipConfiguration : IEntityTypeConfiguration<Relat
             e.Property(p => p.CommitSha).IsRequired().HasMaxLength(64);
         });
 
+        // Only explicit-link rows carry this; the check constraint below makes it mandatory for them.
+        b.ComplexProperty(x => x.LinkEvidence, e => e.ToJson());
+
         // Source/target are polymorphic (EntityKind + id), so there is intentionally no FK on them.
         b.HasOne<Repository>().WithMany().HasForeignKey(x => x.RepositoryId).OnDelete(DeleteBehavior.Cascade);
 
         b.ToTable(t => t.HasCheckConstraint(
             "ck_relationships_target",
             "(\"TargetId\" IS NOT NULL AND \"TargetKind\" IS NOT NULL) <> (\"TargetExternalKey\" IS NOT NULL)"));
+        b.ToTable(t => t.HasCheckConstraint(
+            "ck_relationships_link_evidence",
+            "\"Origin\" <> 'SourceLink' OR \"LinkEvidence\" IS NOT NULL"));
 
         b.HasIndex(x => new { x.WorkspaceId, x.SourceId, x.Type });
         b.HasIndex(x => new { x.WorkspaceId, x.TargetId, x.Type });

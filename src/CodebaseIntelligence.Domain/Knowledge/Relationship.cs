@@ -24,6 +24,9 @@ public sealed class Relationship
     public required Origin Origin { get; set; }
     public required Confidence Confidence { get; set; }
     public required SourceEvidence Evidence { get; set; }
+
+    /// <summary>Set on, and required for, <see cref="Common.Origin.SourceLink"/> rows; null otherwise.</summary>
+    public LinkEvidence? LinkEvidence { get; init; }
     public required string ExtractionMethod { get; set; }
     public required string AnalyzerVersion { get; set; }
 

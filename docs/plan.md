@@ -2,7 +2,7 @@
 
 Derived from [codebase-intelligence-platform-architecture.md](../codebase-intelligence-platform-architecture.md). Platform: .NET 10, modular monolith, PostgreSQL.
 
-**Current focus:** M4 Jira and document connectors. The Jira connector (slice 1) and the Markdown document connector (slice 2) are done; linking documents to issues and code (slice 3), then MCP tools (slice 4) are next. M2 manual agent validation still open. M3 semantic knowledge and retrieval is complete (see [ADR 0022](decisions/0022-m3-retrieval-storage-and-ranking.md), [ADR 0023](decisions/0023-mcp-audit-m3-tool-arguments.md)).
+**Current focus:** M4 Jira and document connectors. The Jira connector (slice 1), the Markdown document connector (slice 2) and explicit links between issues, git references, documents and code files (slice 3a) are done; candidate links, source-comment links and symbol matching (slice 3b), then MCP tools (slice 4) are next. M2 manual agent validation still open. M3 semantic knowledge and retrieval is complete (see [ADR 0022](decisions/0022-m3-retrieval-storage-and-ranking.md), [ADR 0023](decisions/0023-mcp-audit-m3-tool-arguments.md)).
 
 Strategy: vertical slices. The first target is the architecture doc's section 20 slice: two repos indexed, symbol search and dependency lookup exposed via API and MCP, tested with a real agent.
 
@@ -95,7 +95,8 @@ Goal: empty but correct skeleton that builds, tests, and runs Postgres locally.
 - [x] Document connector: Markdown; section splitting, versions, hashes ([ADR 0025](decisions/0025-markdown-document-connector.md)). The file-symlink reparse-point test is skipped on machines without the symlink privilege (the directory-link rule is verified).
 - [ ] Document connector: Word and PDF
 - [x] Canonical entities: Issue, AcceptanceCriterion, Document, Section (Issue and AcceptanceCriterion done with the Jira connector; Document and Section done for M4 slice 2)
-- [ ] Linking: explicit Jira keys (commits, branches, PRs), doc links, source comments; candidate links with provenance + confidence
+- [x] Linking slice 3a: explicit links from Jira keys (commit messages, branch names, PR title and body supplied as input), Markdown documents and sections, and code file paths in documents; evidence on every link, `Origin.SourceLink` ([ADR 0026](decisions/0026-links-reuse-relationship-table.md), [ADR 0027](decisions/0027-link-evidence-record.md))
+- [ ] Linking slice 3b: candidate links with provenance + confidence, source-comment links, symbol-name matching
 - [ ] Cross-source search; issue context assembly
 - [ ] MCP: `search_requirements`, `get_issue_context`, `get_related_issues`, `search_documentation`, `get_document_section`
 
