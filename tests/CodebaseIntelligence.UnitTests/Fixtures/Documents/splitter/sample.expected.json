@@ -1,0 +1,74 @@
+[
+  {
+    "ordinal": 0,
+    "parentOrdinal": null,
+    "level": 0,
+    "title": "",
+    "text": "Welcome to the sample guide. This preamble comes before any heading.\n\nIt has two paragraphs.",
+    "startLine": 1,
+    "endLine": 4
+  },
+  {
+    "ordinal": 1,
+    "parentOrdinal": 0,
+    "level": 1,
+    "title": "Guide",
+    "text": "Intro to the guide.",
+    "startLine": 5,
+    "endLine": 8
+  },
+  {
+    "ordinal": 2,
+    "parentOrdinal": 1,
+    "level": 2,
+    "title": "Install",
+    "text": "Run the installer:\n\n```bash\n# not a heading, just a comment\n./install.sh\n```",
+    "startLine": 9,
+    "endLine": 17
+  },
+  {
+    "ordinal": 3,
+    "parentOrdinal": 1,
+    "level": 2,
+    "title": "Usage",
+    "text": "Basic usage notes.",
+    "startLine": 18,
+    "endLine": 21
+  },
+  {
+    "ordinal": 4,
+    "parentOrdinal": 3,
+    "level": 3,
+    "title": "Options",
+    "text": "Pass `--verbose` for more output.\n\nOptions Reference\n-----------------\n\nThe two lines above look like a setext heading, but they stay plain text.",
+    "startLine": 22,
+    "endLine": 30
+  },
+  {
+    "ordinal": 5,
+    "parentOrdinal": 1,
+    "level": 2,
+    "title": "Usage",
+    "text": "A second section with a duplicate title.",
+    "startLine": 31,
+    "endLine": 34
+  },
+  {
+    "ordinal": 6,
+    "parentOrdinal": 0,
+    "level": 1,
+    "title": "Appendix",
+    "text": "Closing hashes are trimmed from this title.",
+    "startLine": 35,
+    "endLine": 38
+  },
+  {
+    "ordinal": 7,
+    "parentOrdinal": 6,
+    "level": 3,
+    "title": "Deep note",
+    "text": "This one skips level two.",
+    "startLine": 39,
+    "endLine": 41
+  }
+]

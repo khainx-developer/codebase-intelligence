@@ -1,5 +1,6 @@
 using CodebaseIntelligence.Application.Abstractions;
 using CodebaseIntelligence.Application.Abstractions.Audit;
+using CodebaseIntelligence.Application.Abstractions.Documents;
 using CodebaseIntelligence.Application.Abstractions.Ingestion;
 using CodebaseIntelligence.Application.Abstractions.Jira;
 using CodebaseIntelligence.Application.Abstractions.Knowledge;
@@ -8,6 +9,7 @@ using CodebaseIntelligence.Application.Abstractions.Registration;
 using CodebaseIntelligence.Application.Abstractions.Retrieval;
 using CodebaseIntelligence.Infrastructure.Access;
 using CodebaseIntelligence.Infrastructure.Artifacts;
+using CodebaseIntelligence.Infrastructure.Documents;
 using CodebaseIntelligence.Infrastructure.Ingestion;
 using CodebaseIntelligence.Infrastructure.Jira;
 using CodebaseIntelligence.Infrastructure.Knowledge;
@@ -66,6 +68,7 @@ public static class DependencyInjection
         services.AddScoped<IChunkSearchStore, ChunkSearchStore>();
         services.AddScoped<IGraphReader, GraphReader>();
         services.AddScoped<IIssueStore, IssueStore>();
+        services.AddScoped<IDocumentStore, DocumentStore>();
 
         return services;
     }

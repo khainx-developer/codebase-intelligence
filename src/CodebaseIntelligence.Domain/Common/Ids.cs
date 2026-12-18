@@ -129,3 +129,21 @@ public readonly record struct IssueCommentId(Guid Value)
 
     public override string ToString() => Value.ToString();
 }
+
+/// <summary>Deterministic: workspace + repository + normalized source path.</summary>
+public readonly record struct DocumentId(Guid Value)
+{
+    public static DocumentId For(WorkspaceId workspace, RepositoryId repository, string sourcePath) =>
+        new(DeterministicId.From("document", workspace.ToString(), repository.ToString(), DeterministicId.NormalizePath(sourcePath)));
+
+    public override string ToString() => Value.ToString();
+}
+
+/// <summary>Deterministic: document + zero-based position among the document's emitted sections.</summary>
+public readonly record struct SectionId(Guid Value)
+{
+    public static SectionId For(DocumentId document, int ordinal) =>
+        new(DeterministicId.From("section", document.ToString(), ordinal.ToString(CultureInfo.InvariantCulture)));
+
+    public override string ToString() => Value.ToString();
+}

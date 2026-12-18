@@ -31,6 +31,8 @@ public sealed class AppDbContext(
     public DbSet<AcceptanceCriterion> AcceptanceCriteria => Set<AcceptanceCriterion>();
     public DbSet<IssueComment> IssueComments => Set<IssueComment>();
     public DbSet<JiraSyncCheckpoint> JiraSyncCheckpoints => Set<JiraSyncCheckpoint>();
+    public DbSet<Document> Documents => Set<Document>();
+    public DbSet<Section> Sections => Set<Section>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
         configurationBuilder.ConfigureKnowledgeConventions();
@@ -69,6 +71,10 @@ public sealed class AppDbContext(
         modelBuilder.Entity<IssueComment>().HasQueryFilter(e =>
             ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
         modelBuilder.Entity<JiraSyncCheckpoint>().HasQueryFilter(e =>
+            ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
+        modelBuilder.Entity<Document>().HasQueryFilter(e =>
+            ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
+        modelBuilder.Entity<Section>().HasQueryFilter(e =>
             ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
     }
 }
