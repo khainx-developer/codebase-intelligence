@@ -643,6 +643,33 @@ namespace CodebaseIntelligence.Infrastructure.Persistence.Migrations
                                 .HasColumnType("integer");
                         });
 
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "LinkEvidence", "CodebaseIntelligence.Domain.Knowledge.Relationship.LinkEvidence#LinkEvidence", b1 =>
+                        {
+                            b1.Property<string>("CommitSha");
+
+                            b1.Property<int?>("DocumentVersion");
+
+                            b1.Property<int>("EndLine");
+
+                            b1.Property<string>("JiraKey");
+
+                            b1.Property<string>("Reference")
+                                .IsRequired();
+
+                            b1.Property<string>("Repository")
+                                .IsRequired();
+
+                            b1.Property<string>("SourceKind")
+                                .IsRequired()
+                                .HasMaxLength(32);
+
+                            b1.Property<int>("StartLine");
+
+                            b1
+                                .ToJson("LinkEvidence")
+                                .HasColumnType("jsonb");
+                        });
+
                     b.HasKey("Id");
 
                     b.HasIndex("RepositoryId");
@@ -657,6 +684,8 @@ namespace CodebaseIntelligence.Infrastructure.Persistence.Migrations
 
                     b.ToTable("relationships", null, t =>
                         {
+                            t.HasCheckConstraint("ck_relationships_link_evidence", "\"Origin\" <> 'SourceLink' OR \"LinkEvidence\" IS NOT NULL");
+
                             t.HasCheckConstraint("ck_relationships_target", "(\"TargetId\" IS NOT NULL AND \"TargetKind\" IS NOT NULL) <> (\"TargetExternalKey\" IS NOT NULL)");
                         });
                 });

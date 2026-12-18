@@ -1,8 +1,10 @@
 using CodebaseIntelligence.Application.Abstractions.Documents;
+using CodebaseIntelligence.Application.Linking;
 using CodebaseIntelligence.Connectors.Documents;
 using CodebaseIntelligence.Domain.Common;
 using CodebaseIntelligence.Domain.Knowledge;
 using CodebaseIntelligence.Infrastructure.Documents;
+using CodebaseIntelligence.Infrastructure.Linking;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -74,6 +76,7 @@ public sealed class DocumentPipelineTests(PostgresFixture postgres) : IClassFixt
         var service = new DocumentIngestionService(
             new MarkdownFileScanner(),
             new DocumentStore(db),
+            new ExplicitLinkService(new LinkStore(db)),
             Options.Create(options),
             NullLogger<DocumentIngestionService>.Instance);
         return await service.IngestAsync(workspace, token ?? Ct);

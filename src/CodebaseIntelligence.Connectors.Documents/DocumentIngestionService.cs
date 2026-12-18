@@ -1,4 +1,6 @@
 using CodebaseIntelligence.Application.Abstractions.Documents;
+using CodebaseIntelligence.Application.Abstractions.Linking;
+using CodebaseIntelligence.Application.Linking;
 using CodebaseIntelligence.Domain.Common;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -10,6 +12,7 @@ internal sealed record DocumentIngestionResult(int Documents, int Sections, int 
 internal sealed class DocumentIngestionService(
     MarkdownFileScanner scanner,
     IDocumentStore store,
+    IExplicitLinkService linker,
     IOptions<DocumentOptions> options,
     ILogger<DocumentIngestionService> logger)
 {
@@ -23,6 +26,9 @@ internal sealed class DocumentIngestionService(
         // A skipped file is still "seen" so the store does not mistake it for a deletion.
         var seenPaths = new HashSet<string>(StringComparer.Ordinal);
         var snapshots = new List<DocumentSnapshot>(scan.Files.Count);
+
+        // Line numbers in link evidence refer to this exact text, so it is kept until the links are written.
+        var linkInputs = new List<DocumentLinkInput>(scan.Files.Count);
         var skipped = 0;
         long totalBytes = 0;
 
@@ -68,10 +74,20 @@ internal sealed class DocumentIngestionService(
                 continue;
             }
 
-            snapshots.Add(new DocumentSnapshot(file.SourcePath, DocumentHasher.Hash(text), MarkdownSectionSplitter.Split(text)));
+            var hash = DocumentHasher.Hash(text);
+            snapshots.Add(new DocumentSnapshot(file.SourcePath, hash, MarkdownSectionSplitter.Split(text)));
+            linkInputs.Add(new DocumentLinkInput(file.SourcePath, text, hash));
         }
 
         await store.SaveRunAsync(workspace, repository, snapshots, seenPaths, foundAnyFile: snapshots.Count > 0, ct);
+
+        // Linking runs in its own transaction after the documents are committed. It is idempotent, so a failure
+        // propagates and the next run repeats it.
+        if (linkInputs.Count > 0)
+        {
+            var links = await linker.LinkDocumentsAsync(workspace, repository, linkInputs, ct);
+            LogLinks(links);
+        }
 
         var sections = snapshots.Sum(s => s.Sections.Count);
         if (logger.IsEnabled(LogLevel.Information))
@@ -84,5 +100,26 @@ internal sealed class DocumentIngestionService(
         }
 
         return new DocumentIngestionResult(snapshots.Count, sections, skipped);
+    }
+
+    private void LogLinks(LinkResult links)
+    {
+        foreach (var warning in links.Warnings)
+        {
+            if (logger.IsEnabled(LogLevel.Warning))
+            {
+                logger.LogWarning("Document linking: {Warning}", warning);
+            }
+        }
+
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation(
+                "Linked documents: {Stored} links stored, {UnresolvedJiraTargets} unresolved Jira targets, {UnknownProjectKeys} unknown project prefixes, {UnresolvedPaths} unresolved paths",
+                links.Stored,
+                links.UnresolvedJiraTargets,
+                links.UnknownProjectKeys,
+                links.UnresolvedPaths);
+        }
     }
 }

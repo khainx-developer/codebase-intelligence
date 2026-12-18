@@ -1,5 +1,7 @@
 using System.Text;
 using CodebaseIntelligence.Application.Abstractions.Documents;
+using CodebaseIntelligence.Application.Abstractions.Linking;
+using CodebaseIntelligence.Application.Linking;
 using CodebaseIntelligence.Connectors.Documents;
 using CodebaseIntelligence.Domain.Common;
 using CodebaseIntelligence.UnitTests.Jira;
@@ -14,9 +16,16 @@ public sealed class DocumentIngestionServiceTests : IDisposable
     private readonly string _root = Path.Combine(Path.GetTempPath(), "ci-ingest-" + Guid.NewGuid().ToString("N"));
     private readonly RepositoryId _repository = RepositoryId.New();
     private readonly CapturedLogs _logs = new();
-    private readonly FakeDocumentStore _store = new();
+    private readonly List<string> _order = [];
+    private readonly FakeDocumentStore _store;
+    private readonly FakeLinker _linker;
 
-    public DocumentIngestionServiceTests() => Directory.CreateDirectory(_root);
+    public DocumentIngestionServiceTests()
+    {
+        _store = new FakeDocumentStore(_order);
+        _linker = new FakeLinker(_order);
+        Directory.CreateDirectory(_root);
+    }
 
     public void Dispose()
     {
@@ -50,6 +59,7 @@ public sealed class DocumentIngestionServiceTests : IDisposable
         return new DocumentIngestionService(
             new MarkdownFileScanner(),
             _store,
+            _linker,
             Options.Create(options),
             new CapturingLogger<DocumentIngestionService>(_logs));
     }
@@ -183,8 +193,93 @@ public sealed class DocumentIngestionServiceTests : IDisposable
         });
     }
 
-    private sealed class FakeDocumentStore : IDocumentStore
+    [Fact]
+    public async Task Linker_runs_once_after_a_successful_save_with_the_normalized_text_and_hash()
     {
+        Write("a.md", "# A\r\n\r\nsee PAY-1\r\n");
+        Write("b.md", "# B");
+        var workspace = WorkspaceId.New();
+
+        await Service().IngestAsync(workspace, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["save", "link"], _order);
+        var call = Assert.Single(_linker.Calls);
+        Assert.Equal(workspace, call.Workspace);
+        Assert.Equal(_repository, call.Repository);
+        var saved = Assert.Single(_store.Calls).Documents.ToDictionary(d => d.SourcePath);
+        var inputs = call.Documents.ToDictionary(d => d.SourcePath);
+        Assert.Equal(["a.md", "b.md"], inputs.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal("# A\n\nsee PAY-1\n", inputs["a.md"].NormalizedText);
+        Assert.Equal(saved["a.md"].ContentHash, inputs["a.md"].ContentHash);
+        Assert.Equal(saved["b.md"].ContentHash, inputs["b.md"].ContentHash);
+    }
+
+    [Fact]
+    public async Task Linker_warnings_are_logged()
+    {
+        Write("a.md", "# A");
+        _linker.Result = new LinkResult(0, 0, 0, 0, 1, ["path src/x.cs matches no file"]);
+
+        await Service().IngestAsync(WorkspaceId.New(), TestContext.Current.CancellationToken);
+
+        Assert.Single(_logs.Lines, l => l.StartsWith("Warning:", StringComparison.Ordinal) && l.Contains("src/x.cs", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Linker_is_not_called_when_the_store_fails_or_nothing_was_read()
+    {
+        Write("a.md", "# A");
+        _store.Failure = new InvalidOperationException("save failed");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Service().IngestAsync(WorkspaceId.New(), TestContext.Current.CancellationToken));
+        Assert.Empty(_linker.Calls);
+
+        _store.Failure = null;
+        File.Delete(Path.Combine(_root, "a.md"));
+        await Service().IngestAsync(WorkspaceId.New(), TestContext.Current.CancellationToken);
+        Assert.Empty(_linker.Calls);
+    }
+
+    [Fact]
+    public async Task Linker_failure_propagates_after_the_documents_were_saved()
+    {
+        Write("a.md", "# A");
+        _linker.Failure = new InvalidOperationException("link failed");
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Service().IngestAsync(WorkspaceId.New(), TestContext.Current.CancellationToken));
+
+        Assert.Equal("link failed", ex.Message);
+        Assert.Single(_store.Calls);
+    }
+
+    private sealed class FakeLinker(List<string> order) : IExplicitLinkService
+    {
+        public List<(WorkspaceId Workspace, RepositoryId Repository, IReadOnlyList<DocumentLinkInput> Documents)> Calls { get; } = [];
+
+        public Exception? Failure { get; set; }
+
+        public LinkResult Result { get; set; } = new(0, 0, 0, 0, 0, []);
+
+        public Task<LinkResult> LinkGitAsync(GitLinkInput input, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<LinkResult> LinkDocumentsAsync(
+            WorkspaceId workspace,
+            RepositoryId repository,
+            IReadOnlyList<DocumentLinkInput> documents,
+            CancellationToken ct)
+        {
+            order.Add("link");
+            Calls.Add((workspace, repository, documents));
+            return Failure is null ? Task.FromResult(Result) : Task.FromException<LinkResult>(Failure);
+        }
+    }
+
+    private sealed class FakeDocumentStore(List<string> order) : IDocumentStore
+    {
+        public Exception? Failure { get; set; }
+
         public List<(WorkspaceId Workspace, RepositoryId Repository, IReadOnlyList<DocumentSnapshot> Documents, IReadOnlySet<string> SeenPaths, bool FoundAnyFile)> Calls { get; } = [];
 
         public Task SaveRunAsync(
@@ -195,6 +290,12 @@ public sealed class DocumentIngestionServiceTests : IDisposable
             bool foundAnyFile,
             CancellationToken ct)
         {
+            if (Failure is not null)
+            {
+                return Task.FromException(Failure);
+            }
+
+            order.Add("save");
             Calls.Add((workspace, repository, documents, seenPaths, foundAnyFile));
             return Task.CompletedTask;
         }
