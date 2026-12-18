@@ -15,6 +15,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\CodebaseIntelligence.Domain\CodebaseIntelligence.Domain.csproj" />
     <ProjectReference Include="..\..\src\CodebaseIntelligence.Application\CodebaseIntelligence.Application.csproj" />
+    <ProjectReference Include="..\..\src\CodebaseIntelligence.Connectors.Documents\CodebaseIntelligence.Connectors.Documents.csproj" />
     <ProjectReference Include="..\..\src\CodebaseIntelligence.Connectors.Jira\CodebaseIntelligence.Connectors.Jira.csproj" />
     <ProjectReference Include="..\..\src\CodebaseIntelligence.Knowledge\CodebaseIntelligence.Knowledge.csproj" />
     <ProjectReference Include="..\..\src\CodebaseIntelligence.Retrieval\CodebaseIntelligence.Retrieval.csproj" />
@@ -32,6 +33,7 @@
     <Compile Remove="Fixtures/**" />
     <None Remove="Fixtures/**" />
     <None Include="Fixtures/Jira/**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures/Documents/**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

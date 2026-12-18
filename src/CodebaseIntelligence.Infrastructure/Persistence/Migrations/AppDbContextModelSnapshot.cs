@@ -289,6 +289,49 @@ namespace CodebaseIntelligence.Infrastructure.Persistence.Migrations
                     b.ToTable("chunk_embeddings", (string)null);
                 });
 
+            modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.Document", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("RepositoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SourcePath")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RepositoryId");
+
+                    b.HasIndex("WorkspaceId", "RepositoryId", "IsActive");
+
+                    b.HasIndex("WorkspaceId", "RepositoryId", "SourcePath")
+                        .IsUnique();
+
+                    b.ToTable("documents", (string)null);
+                });
+
             modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.IngestionJob", b =>
                 {
                     b.Property<Guid>("Id")
@@ -655,6 +698,70 @@ namespace CodebaseIntelligence.Infrastructure.Persistence.Migrations
                     b.ToTable("repositories", (string)null);
                 });
 
+            modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.Section", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("EndLine")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int?>("ParentOrdinal")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("RepositoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SourcePath")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("StartLine")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId", "Ordinal")
+                        .IsUnique();
+
+                    b.HasIndex("WorkspaceId", "RepositoryId");
+
+                    b.ToTable("sections", (string)null);
+                });
+
             modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.SourceChunk", b =>
                 {
                     b.Property<Guid>("Id")
@@ -975,6 +1082,21 @@ namespace CodebaseIntelligence.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.Document", b =>
+                {
+                    b.HasOne("CodebaseIntelligence.Domain.Knowledge.Repository", null)
+                        .WithMany()
+                        .HasForeignKey("RepositoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CodebaseIntelligence.Domain.Knowledge.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.IngestionJob", b =>
                 {
                     b.HasOne("CodebaseIntelligence.Domain.Knowledge.Repository", null)
@@ -1033,6 +1155,15 @@ namespace CodebaseIntelligence.Infrastructure.Persistence.Migrations
                     b.HasOne("CodebaseIntelligence.Domain.Knowledge.Workspace", null)
                         .WithMany()
                         .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.Section", b =>
+                {
+                    b.HasOne("CodebaseIntelligence.Domain.Knowledge.Document", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

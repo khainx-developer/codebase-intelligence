@@ -326,6 +326,39 @@ internal sealed class IssueCommentConfiguration : IEntityTypeConfiguration<Issue
     }
 }
 
+internal sealed class DocumentConfiguration : IEntityTypeConfiguration<Document>
+{
+    public void Configure(EntityTypeBuilder<Document> b)
+    {
+        b.ToTable("documents");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.SourcePath).IsRequired();
+        b.Property(x => x.ContentHash).IsRequired().HasMaxLength(64);
+        b.HasOne<Workspace>().WithMany().HasForeignKey(x => x.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<Repository>().WithMany().HasForeignKey(x => x.RepositoryId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.WorkspaceId, x.RepositoryId, x.SourcePath }).IsUnique();
+        b.HasIndex(x => new { x.WorkspaceId, x.RepositoryId, x.IsActive });
+    }
+}
+
+internal sealed class SectionConfiguration : IEntityTypeConfiguration<Section>
+{
+    public void Configure(EntityTypeBuilder<Section> b)
+    {
+        b.ToTable("sections");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Id).ValueGeneratedNever();
+        b.Property(x => x.Title).IsRequired();
+        b.Property(x => x.Text).IsRequired();
+        b.Property(x => x.SourcePath).IsRequired();
+        b.Property(x => x.ContentHash).IsRequired().HasMaxLength(64);
+        b.HasOne<Document>().WithMany().HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.DocumentId, x.Ordinal }).IsUnique();
+        b.HasIndex(x => new { x.WorkspaceId, x.RepositoryId });
+    }
+}
+
 internal sealed class JiraSyncCheckpointConfiguration : IEntityTypeConfiguration<JiraSyncCheckpoint>
 {
     public void Configure(EntityTypeBuilder<JiraSyncCheckpoint> b)
