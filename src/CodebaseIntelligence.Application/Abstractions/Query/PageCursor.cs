@@ -3,7 +3,17 @@ using System.Text.Json;
 
 namespace CodebaseIntelligence.Application.Abstractions.Query;
 
-public sealed record CursorPayload(Guid? SymbolId, float? Rank, Guid? RelationshipId, int? Depth);
+/// <remarks>
+/// <paramref name="EntityId"/> and <paramref name="SourceOrdinal"/> carry the keyset of searches over several entity
+/// kinds (issues, criteria, documents, sections), where <paramref name="SymbolId"/> would be the wrong name.
+/// </remarks>
+public sealed record CursorPayload(
+    Guid? SymbolId,
+    float? Rank,
+    Guid? RelationshipId,
+    int? Depth,
+    Guid? EntityId = null,
+    int? SourceOrdinal = null);
 
 public static class PageCursor
 {
@@ -22,6 +32,8 @@ public static class PageCursor
             ["rank"] = payload.Rank,
             ["relationshipId"] = payload.RelationshipId,
             ["depth"] = payload.Depth,
+            ["entityId"] = payload.EntityId,
+            ["sourceOrdinal"] = payload.SourceOrdinal,
         };
         var json = JsonSerializer.Serialize(withFp);
         return Base64UrlEncode(Encoding.UTF8.GetBytes(json));
@@ -56,7 +68,14 @@ public static class PageCursor
                 ? d.GetInt32()
                 : null;
 
-            payload = new CursorPayload(symbolId, rank, relId, depth);
+            Guid? entityId = root.TryGetProperty("entityId", out var eid) && eid.ValueKind != JsonValueKind.Null
+                ? eid.GetGuid()
+                : null;
+            int? sourceOrdinal = root.TryGetProperty("sourceOrdinal", out var so) && so.ValueKind == JsonValueKind.Number
+                ? so.GetInt32()
+                : null;
+
+            payload = new CursorPayload(symbolId, rank, relId, depth, entityId, sourceOrdinal);
             return true;
         }
         catch

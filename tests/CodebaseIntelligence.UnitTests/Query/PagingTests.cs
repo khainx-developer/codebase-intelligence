@@ -53,6 +53,31 @@ public sealed class PagingTests
         Assert.Equal(all.Count, all.DistinctBy(x => x.Id).Count());
     }
 
+    [Fact]
+    public void Cursor_carries_entity_id_and_source_ordinal()
+    {
+        var entity = Guid.NewGuid();
+        var encoded = PageCursor.EncodeWithFingerprint(new CursorPayload(null, 0.25f, null, null, entity, 1), "fp");
+
+        Assert.True(PageCursor.TryDecodeWithFingerprint(encoded, "fp", out var payload));
+        Assert.Equal(entity, payload.EntityId);
+        Assert.Equal(1, payload.SourceOrdinal);
+        Assert.Equal(0.25f, payload.Rank);
+        Assert.False(PageCursor.TryDecodeWithFingerprint(encoded, "other", out _));
+    }
+
+    [Fact]
+    public void A_cursor_without_the_new_members_decodes_with_null_entity_fields()
+    {
+        var symbol = Guid.NewGuid();
+        var legacy = PageCursor.EncodeWithFingerprint(new CursorPayload(symbol, 0.5f, null, null), "fp");
+
+        Assert.True(PageCursor.TryDecodeWithFingerprint(legacy, "fp", out var payload));
+        Assert.Equal(symbol, payload.SymbolId);
+        Assert.Null(payload.EntityId);
+        Assert.Null(payload.SourceOrdinal);
+    }
+
     private sealed class ListReader(IReadOnlyList<SymbolRow> rows) : IKnowledgeReader
     {
         public Task<IReadOnlyList<SymbolRow>> FindByNameAsync(WorkspaceId ws, string? name, string? qualifiedName, SymbolFilter filter, SymbolSortKey? after, int take, CancellationToken ct)

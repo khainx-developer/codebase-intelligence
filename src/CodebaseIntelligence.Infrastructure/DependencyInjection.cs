@@ -1,5 +1,6 @@
 using CodebaseIntelligence.Application.Abstractions;
 using CodebaseIntelligence.Application.Abstractions.Audit;
+using CodebaseIntelligence.Application.Abstractions.Documentation;
 using CodebaseIntelligence.Application.Abstractions.Documents;
 using CodebaseIntelligence.Application.Abstractions.Ingestion;
 using CodebaseIntelligence.Application.Abstractions.Jira;
@@ -7,6 +8,7 @@ using CodebaseIntelligence.Application.Abstractions.Knowledge;
 using CodebaseIntelligence.Application.Abstractions.Linking;
 using CodebaseIntelligence.Application.Abstractions.Query;
 using CodebaseIntelligence.Application.Abstractions.Registration;
+using CodebaseIntelligence.Application.Abstractions.Requirements;
 using CodebaseIntelligence.Application.Abstractions.Retrieval;
 using CodebaseIntelligence.Application.Linking;
 using CodebaseIntelligence.Infrastructure.Access;
@@ -74,6 +76,17 @@ public static class DependencyInjection
         services.AddScoped<IDocumentStore, DocumentStore>();
         services.AddScoped<ILinkStore, LinkStore>();
         services.AddScoped<IExplicitLinkService, ExplicitLinkService>();
+
+        services.AddOptions<ContextLimitsOptions>()
+            .Bind(configuration.GetSection(ContextLimitsOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<ContextLimitsOptions>>().Value);
+        services.AddScoped<IIssueReader, IssueReader>();
+        services.AddScoped<IDocumentReader, DocumentReader>();
+        services.AddScoped<IIssueLinkReader, IssueLinkReader>();
+        services.AddScoped<IRequirementService, RequirementService>();
+        services.AddScoped<IDocumentationService, DocumentationService>();
 
         return services;
     }

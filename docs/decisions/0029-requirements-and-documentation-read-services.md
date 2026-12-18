@@ -1,0 +1,27 @@
+# 0029 Requirements and documentation read services
+
+Status: Accepted (M4 slice 4a)
+
+## Context
+
+Slice 4 exposes Jira issues, acceptance criteria, comments, Markdown documents and their links to agents. Slice 4a builds the read ports and Application services; slice 4b adds the MCP tools on top. The write ports `IIssueStore` and `IDocumentStore` are transactional and stay untouched. Issues, criteria, comments, documents and sections have no stored `tsvector` column, and a schema change needs approval.
+
+## Decision
+
+- **Read ports.** `IIssueReader`, `IDocumentReader` and `IIssueLinkReader` are separate from the write ports. Every method takes `WorkspaceId` first and filters every table it touches, including the criteria, comments and section joins. A foreign id reads as missing. `IIssueLinkReader` is a sibling of `IRelationshipReader`, which only returns symbol edges and applies knowledge-version visibility that link edges do not have. Besides the plan's `GetByKeysAsync`, `IIssueReader` has `GetByIdsAsync`, because Jira edges name their target by a deterministic id, not by key.
+- **Services.** `IRequirementService` (search, issue context, related issues) and `IDocumentationService` (search, section fetch) return `ServiceResult<T>`. Paged results use the existing `Page<T>`; `Truncated` is true when another page exists. Limits use `PageLimitHelper` (default 50, clamp to 200 with a warning, below 1 invalid).
+- **Context package.** `IssueContext` holds the issue, its acceptance criteria, optional comments, links, warnings and a `Truncated` flag. Every item has an `Origin` and an `EvidenceRef`. Jira rows carry the Jira key. Link rows carry the repository, commit sha, document id and version, section id, path and line range that `LinkEvidence` stores. A link whose other end is missing, replaced or inactive is returned with `Resolved = false` and a warning, not an error. An unknown key and a key of another workspace give the same not-found result with no detail.
+- **Link semantics.** A link is a stored edge touching the issue in either direction. The `Relation` is the stored edge type; an edge that points at the issue from another issue is prefixed `Inverse` (`InverseEpicOf`, `InverseParentOf`, `InverseLinksTo`). Sections and documents that state the key become `DocumentSection` and `Document` links. Commits, branches and pull requests become `Code` links. A code path is linked when the same source (commit, section) states the issue key and the path through a `MentionsFile` edge; its path and commit come from the file row. An edge that still names the issue key as an external key (recorded before the issue was ingested) is an unresolved link with a warning that linking should be run again. The document of a section edge is recovered with `DocumentId.For(workspace, repository, path)` from the link evidence.
+- **Related issues come from stored edges only.** `LinksTo`, `ParentOf` and `EpicOf` edges in either direction; `SharedEpic` when two issues hold an `EpicOf` edge to the same epic (the other issue's stored edge is the evidence); `SourceLink` when one commit, branch, pull request, document or section states both keys (the co-mention edge is the evidence). A candidate with no stored edge is never returned, and a related issue that is not ingested is left out with a warning. Order is relation, then issue id, so repeated calls agree.
+- **Ranking is a lookup.** `RankingWeights` holds one weight per field and the SQL multiplies `ts_rank` by it. Requirements: exact issue key (100, above any text score), summary 1.0, acceptance criterion 0.8, description 0.5, comment 0.3. Documentation: section title 1.0, section body 0.6, document path 0.3. An issue appears once, with its best-scoring field as `MatchedField`. Keyset order is score descending, source type, then id.
+- **Full-text search is computed at query time.** `to_tsvector('simple', ...)` runs in the query. File paths are split on punctuation first, because the default parser keeps `docs/a/b.md` as one token. A stored `tsvector` column with a GIN index is a follow-up that needs a migration and approval; the readers can switch to it without changing their interface.
+- **Cursor.** `CursorPayload` gains optional trailing members `EntityId` and `SourceOrdinal`. Existing cursors still decode, with those members null. The fingerprint binds the workspace, the parsed query, the filters and (for related issues) the issue key.
+- **Heading path.** The titles of a section's ancestors and the section itself joined with ` > `, compared case-sensitively. The untitled root section is not part of a path. The first matching section by ordinal wins.
+- **Bounds and redaction.** `ContextLimitsOptions` (section `ContextLimits`, `ValidateOnStart`) caps section text, description, comment text, comment count and link count; every cap must be positive. Text is redacted with `ISecretRedactor` first and cut afterwards, so a secret is never split into a fragment the redactor no longer recognises. Each cut sets a flag on the item and adds a warning naming the field. Warnings are capped at 20. Edge reads stop at the existing 500-edge cap with a warning.
+- **No schema change.** No migration.
+
+## Consequences
+
+- The MCP tools of slice 4b only parse arguments and call these services.
+- Search cost grows with the number of issues and sections in a workspace until the stored-vector follow-up lands.
+- `Inverse*` relation names and the `Code` links derived from co-mentions are part of the contract the tools expose.
