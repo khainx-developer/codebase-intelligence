@@ -21,6 +21,13 @@ public static partial class AuditArgumentRedactor
         "question",
         "tokenBudget",
         "includeProposed",
+        "issueKey",
+        "projectKey",
+        "status",
+        "includeComments",
+        "documentId",
+        "sectionId",
+        "headingPath",
     };
 
     public static IReadOnlySet<string> AllowedArguments => Allowed;

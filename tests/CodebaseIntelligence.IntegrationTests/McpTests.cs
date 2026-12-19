@@ -1,7 +1,9 @@
 using System.Text.Json;
 using CodebaseIntelligence.Application.Abstractions.Query;
 using CodebaseIntelligence.Domain.Common;
+using CodebaseIntelligence.Infrastructure.Jira;
 using CodebaseIntelligence.Infrastructure.Persistence;
+using CodebaseIntelligence.IntegrationTests.Requirements;
 using CodebaseIntelligence.IntegrationTests.Support;
 using CodebaseIntelligence.Mcp;
 using Microsoft.EntityFrameworkCore;
@@ -15,14 +17,14 @@ public sealed class McpTests(ApiFactory factory) : IClassFixture<ApiFactory>
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Tools_list_exposes_four_knowledge_tools_with_schemas()
+    public async Task Tools_list_exposes_all_tools_with_schemas()
     {
         var (_, key) = await factory.CreateWorkspaceWithKeyAsync(Ct);
         await using var client = await McpTestSupport.ConnectAsync(factory, key, Ct);
         var tools = await client.ListToolsAsync(cancellationToken: Ct);
         var names = tools.Select(t => t.Name).OrderBy(n => n).ToArray();
         Assert.Equal(
-            ["get_architecture", "get_dependencies", "get_knowledge_context", "get_symbol", "list_repositories", "search_code"],
+            ["get_architecture", "get_dependencies", "get_document_section", "get_issue_context", "get_knowledge_context", "get_related_issues", "get_symbol", "list_repositories", "search_code", "search_documentation", "search_requirements"],
             names);
         foreach (var tool in tools)
         {
@@ -213,5 +215,47 @@ public sealed class McpTests(ApiFactory factory) : IClassFixture<ApiFactory>
             cancellationToken: Ct);
         Assert.Equal(0, McpTestSupport.ParseToolJson(search).GetProperty("items").GetArrayLength());
         _ = wsA;
+    }
+
+    [Fact]
+    public async Task Get_issue_context_returns_seeded_issue_and_hides_other_workspaces()
+    {
+        var (wsA, keyA) = await factory.CreateWorkspaceWithKeyAsync(Ct);
+        var (wsB, _) = await factory.CreateWorkspaceWithKeyAsync(Ct);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var issues = new IssueStore(db, TimeProvider.System);
+        await issues.SaveRunAsync(
+            new WorkspaceId(wsA),
+            "PAY",
+            [RequirementTestData.Issue("PAY-1", "Ledger must balance", criteria: ["Totals match daily"])],
+            RequirementTestData.Updated,
+            Ct);
+        await issues.SaveRunAsync(
+            new WorkspaceId(wsB),
+            "PAY",
+            [RequirementTestData.Issue("PAY-2", "Foreign secret")],
+            RequirementTestData.Updated,
+            Ct);
+
+        await using var client = await McpTestSupport.ConnectAsync(factory, keyA, Ct);
+        var context = await client.CallToolAsync(
+            "get_issue_context",
+            new Dictionary<string, object?> { ["issueKey"] = "PAY-1" },
+            cancellationToken: Ct);
+        var json = McpTestSupport.ParseToolJson(context);
+        Assert.Equal("PAY-1", json.GetProperty("issue").GetProperty("key").GetString());
+        Assert.Equal("Totals match daily", json.GetProperty("acceptanceCriteria")[0].GetProperty("text").GetString());
+
+        var missing = await client.CallToolAsync(
+            "get_issue_context",
+            new Dictionary<string, object?> { ["issueKey"] = "PAY-404" },
+            cancellationToken: Ct);
+        var foreign = await client.CallToolAsync(
+            "get_issue_context",
+            new Dictionary<string, object?> { ["issueKey"] = "PAY-2" },
+            cancellationToken: Ct);
+        Assert.Equal(McpTestSupport.ToolText(missing), McpTestSupport.ToolText(foreign));
+        Assert.DoesNotContain("Foreign secret", McpTestSupport.ToolText(foreign), StringComparison.Ordinal);
     }
 }
