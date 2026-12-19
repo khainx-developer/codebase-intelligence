@@ -6,6 +6,8 @@ namespace CodebaseIntelligence.Application.Linking;
 /// Finds the comment text of C-style source (C#, TypeScript, JavaScript) in an ingested chunk. It is a lexical scan:
 /// string and template literals are skipped so a "//" inside a string is not taken for a comment. Each physical line
 /// of a comment becomes one segment with its own 1-based line number, so a key is reported on the line it is on.
+/// Known limits: JavaScript regex literals are not recognised, so a "//" inside one reads as a comment; and a chunk
+/// that starts inside a block comment or string reads its comment text as code, so a key there can be missed.
 /// </summary>
 public static class SourceCommentScanner
 {

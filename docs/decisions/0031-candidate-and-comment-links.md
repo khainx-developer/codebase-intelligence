@@ -29,4 +29,7 @@ The existing `Origin` values do not fit a candidate. `SourceLink` states a fact 
 - A candidate's evidence is the first document version that named the pair. Later versions do not rewrite it.
 - A reader of comment links must join on `LinkEvidence.CommitSha` or the marker, not on `File.Id`, because the source id is commit-scoped.
 - Source-comment links have no production caller yet: `LinkSourceCommentsAsync` is exercised by tests only, as `LinkGitAsync` is. Candidate links are produced by the document ingestion path that already exists.
+- Concurrent candidate writes for one repository are serialised by a transaction-scoped advisory lock, so a second run waits and then finds the rows the first run wrote.
+- The comment scanner is lexical. It does not recognise JavaScript regex literals, and a chunk that starts inside a block comment or string can hide a key. A chunk-start miss loses a link. A regex containing `//` can make the rest of its line look like a comment, so a Jira key written there would be linked wrongly. Both are rare and both are accepted for slice 3b.
+- `LinkSourceCommentsAsync` loads every current source chunk of the repository into memory. It must be batched before a production caller uses it.
 - Not in this slice: symbol-name matching, AI-assisted candidate analysis, MCP tools for linking, and any change to the Application query services.

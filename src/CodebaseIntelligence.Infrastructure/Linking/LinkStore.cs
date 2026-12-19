@@ -218,6 +218,14 @@ internal sealed class LinkStore(AppDbContext db) : ILinkStore
             throw new InvalidOperationException("A repository does not belong to the workspace.");
         }
 
+        // Writers for one repository take the lock in a fixed order. The existence read below is only correct while no
+        // other run inserts the same candidates; without the lock a concurrent run fails on the primary key.
+        foreach (var repository in repositories.OrderBy(r => r.Value))
+        {
+            var lockKey = $"candidate-links:{repository.Value}";
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))", ct);
+        }
+
         var ids = byId.Keys.ToList();
         var existing = (await db.Relationships.AsNoTracking()
             .Where(r => r.WorkspaceId == workspace && ids.Contains(r.Id))
