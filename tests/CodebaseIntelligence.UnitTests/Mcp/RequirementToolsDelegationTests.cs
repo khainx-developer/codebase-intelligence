@@ -126,7 +126,8 @@ public sealed class RequirementToolsDelegationTests
             Record(ws);
             LastKey = issueKey;
             LastIncludeComments = includeComments;
-            return Task.FromResult(new ServiceResult<IssueContext>(ServiceOutcome.NotFound, null, null));
+            var outcome = OwnerWorkspace == ws && OwnedKey == issueKey ? ServiceOutcome.Ok : ServiceOutcome.NotFound;
+            return Task.FromResult(new ServiceResult<IssueContext>(outcome, null, null));
         }
 
         public Task<ServiceResult<Page<RelatedIssue>>> GetRelatedIssuesAsync(WorkspaceId ws, string issueKey, PageRequest page, CancellationToken ct)
