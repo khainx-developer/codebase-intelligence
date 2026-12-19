@@ -2,7 +2,7 @@
 
 Derived from [codebase-intelligence-platform-architecture.md](../codebase-intelligence-platform-architecture.md). Platform: .NET 10, modular monolith, PostgreSQL.
 
-**Current focus:** M4 Jira and document connectors. The Jira connector (slice 1), the Markdown document connector (slice 2) and explicit links between issues, git references, documents and code files (slice 3a) are done; the services (slice 4a) and the MCP tools (slice 4b) are done; candidate links, source-comment links and symbol matching (slice 3b) are next. M2 manual agent validation still open. M3 semantic knowledge and retrieval is complete (see [ADR 0022](decisions/0022-m3-retrieval-storage-and-ranking.md), [ADR 0023](decisions/0023-mcp-audit-m3-tool-arguments.md)).
+**Current focus:** M4 Jira and document connectors. The Jira connector (slice 1), the Markdown document connector (slice 2) and explicit links between issues, git references, documents and code files (slice 3a) are done; the services (slice 4a), the MCP tools (slice 4b), candidate links and source-comment links (slice 3b) are done; symbol-name matching is the remaining linking work. M2 manual agent validation still open. M3 semantic knowledge and retrieval is complete (see [ADR 0022](decisions/0022-m3-retrieval-storage-and-ranking.md), [ADR 0023](decisions/0023-mcp-audit-m3-tool-arguments.md)).
 
 Strategy: vertical slices. The first target is the architecture doc's section 20 slice: two repos indexed, symbol search and dependency lookup exposed via API and MCP, tested with a real agent.
 
