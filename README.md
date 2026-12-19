@@ -1,5 +1,7 @@
 # Codebase Intelligence Platform
 
+[![ci](https://github.com/khainx-developer/codebase-intelligence/actions/workflows/ci.yml/badge.svg)](https://github.com/khainx-developer/codebase-intelligence/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 A knowledge layer that AI coding agents can query, so they don't have to rediscover a system from raw source files every time.
 
 The platform ingests software repositories (and later Jira issues and engineering documents), extracts structured facts about them, stores those facts with provenance, and serves them to AI agents through the [Model Context Protocol (MCP)](https://modelcontextprotocol.io).
@@ -54,7 +56,9 @@ Dependency direction is strict: Domain depends on nothing, Application depends o
 - [Architecture and product direction](codebase-intelligence-platform-architecture.md): the full design, including principles, scenarios, and open questions.
 - [Implementation plan and status](docs/plan.md): milestones, current phase, and task checkboxes.
 - [Decisions log](docs/decisions/): one ADR per file.
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to set up, test and send a pull request.
 - [AGENTS.md](AGENTS.md): guidance for AI coding agents working in this repository.
+- [SECURITY.md](SECURITY.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 ## Getting started
 
@@ -72,3 +76,11 @@ dotnet test --solution CodebaseIntelligence.slnx
 ## Status
 
 The project is built in milestones. See [docs/plan.md](docs/plan.md) for what is complete and what is in progress.
+
+## Contributing
+
+Bug reports and feature requests go in [GitHub issues](https://github.com/khainx-developer/codebase-intelligence/issues) (templates are provided). Pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps and [AGENTS.md](AGENTS.md) has the layering and code rules. Report security problems as described in [SECURITY.md](SECURITY.md). Participation follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## License
+
+[MIT](LICENSE).
