@@ -51,6 +51,7 @@ internal static class ConventionExtensions
         b.Properties<ChunkKind>().HaveConversion<string>().HaveMaxLength(32);
         b.Properties<InterpretationStatus>().HaveConversion<string>().HaveMaxLength(32);
         b.Properties<InterpretationSubjectKind>().HaveConversion<string>().HaveMaxLength(32);
+        b.Properties<LinkReviewStatus>().HaveConversion<string>().HaveMaxLength(32);
         b.Properties<ChunkId>().HaveConversion<ChunkIdConverter>();
         b.Properties<InterpretationId>().HaveConversion<InterpretationIdConverter>();
         b.Properties<IssueId>().HaveConversion<IssueIdConverter>();

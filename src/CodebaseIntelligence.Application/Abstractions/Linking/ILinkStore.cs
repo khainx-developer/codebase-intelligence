@@ -24,4 +24,16 @@ public interface ILinkStore
     /// missing rows and refreshes the target of existing rows. Returns the number of rows inserted or refreshed.
     /// </summary>
     Task<int> SaveLinksAsync(WorkspaceId workspace, IReadOnlyList<LinkRecord> links, CancellationToken ct);
+
+    /// <summary>
+    /// Inserts candidate rows that do not exist yet; an existing row keeps its evidence, so a re-run changes nothing.
+    /// Validates every record before writing anything. Returns the number of rows inserted.
+    /// </summary>
+    Task<int> SaveCandidatesAsync(WorkspaceId workspace, IReadOnlyList<CandidateLinkRecord> candidates, CancellationToken ct);
+
+    /// <summary>Current source chunks of the repository in the languages that have comment syntax the scanner knows.</summary>
+    Task<IReadOnlyList<SourceChunkText>> GetCurrentSourceChunksAsync(WorkspaceId workspace, RepositoryId repository, CancellationToken ct);
+
+    /// <summary>Candidate links of one issue, in this workspace only.</summary>
+    Task<IReadOnlyList<CandidateLinkRow>> GetCandidateLinksAsync(WorkspaceId workspace, string issueKey, CancellationToken ct);
 }

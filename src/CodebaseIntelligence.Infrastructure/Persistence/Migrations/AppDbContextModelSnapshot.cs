@@ -574,6 +574,14 @@ namespace CodebaseIntelligence.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("CandidateConfidence")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("CandidateStatus")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<string>("Confidence")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -684,6 +692,8 @@ namespace CodebaseIntelligence.Infrastructure.Persistence.Migrations
 
                     b.ToTable("relationships", null, t =>
                         {
+                            t.HasCheckConstraint("ck_relationships_candidate", "\"Origin\" <> 'Candidate' OR (\"LinkEvidence\" IS NOT NULL AND \"CandidateConfidence\" IS NOT NULL AND \"CandidateConfidence\" <> 'High' AND \"CandidateStatus\" IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_relationships_link_evidence", "\"Origin\" <> 'SourceLink' OR \"LinkEvidence\" IS NOT NULL");
 
                             t.HasCheckConstraint("ck_relationships_target", "(\"TargetId\" IS NOT NULL AND \"TargetKind\" IS NOT NULL) <> (\"TargetExternalKey\" IS NOT NULL)");

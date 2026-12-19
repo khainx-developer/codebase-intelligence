@@ -264,6 +264,8 @@ public sealed class DocumentIngestionServiceTests : IDisposable
 
         public Task<LinkResult> LinkGitAsync(GitLinkInput input, CancellationToken ct) => throw new NotSupportedException();
 
+        public Task<LinkResult> LinkSourceCommentsAsync(WorkspaceId workspace, RepositoryId repository, CancellationToken ct) => throw new NotSupportedException();
+
         public Task<LinkResult> LinkDocumentsAsync(
             WorkspaceId workspace,
             RepositoryId repository,

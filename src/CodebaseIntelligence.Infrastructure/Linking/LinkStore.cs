@@ -10,6 +10,8 @@ internal sealed class LinkStore(AppDbContext db) : ILinkStore
 {
     private const string ExtractionMethod = "explicit-link/v1";
     private const string LinkerVersion = "linker/1";
+    private const string CandidateExtractionMethod = "candidate-link/v1";
+    private static readonly string[] SourceCommentLanguages = ["CSharp", "TypeScript", "JavaScript"];
 
     public async Task<IReadOnlySet<string>> GetKnownProjectKeysAsync(WorkspaceId workspace, CancellationToken ct)
     {
@@ -178,6 +180,141 @@ internal sealed class LinkStore(AppDbContext db) : ILinkStore
         await tx.CommitAsync(ct);
         db.ChangeTracker.Clear();
         return changed;
+    }
+
+    public async Task<int> SaveCandidatesAsync(WorkspaceId workspace, IReadOnlyList<CandidateLinkRecord> candidates, CancellationToken ct)
+    {
+        // Everything is checked before the first write, so one bad record stores nothing.
+        foreach (var candidate in candidates)
+        {
+            CandidateLinkRules.Validate(candidate.Confidence, LinkReviewStatus.Proposed, candidate.Evidence);
+            if (string.IsNullOrWhiteSpace(candidate.IssueKey))
+            {
+                throw new ArgumentException("A candidate link requires an issue key.", nameof(candidates));
+            }
+        }
+
+        var byId = new Dictionary<RelationshipId, CandidateLinkRecord>();
+        foreach (var candidate in candidates)
+        {
+            var issueId = IssueId.For(workspace, candidate.IssueKey).Value;
+            byId.TryAdd(
+                RelationshipId.ForLink(workspace, EntityKind.Issue, issueId, null, RelationshipType.RelatesToFile, DeterministicId.NormalizePath(candidate.Path)),
+                candidate);
+        }
+
+        if (byId.Count == 0)
+        {
+            return 0;
+        }
+
+        db.ChangeTracker.Clear();
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        var repositories = byId.Values.Select(c => c.Repository).Distinct().ToList();
+        var owned = await db.Repositories.CountAsync(r => r.WorkspaceId == workspace && repositories.Contains(r.Id), ct);
+        if (owned != repositories.Count)
+        {
+            throw new InvalidOperationException("A repository does not belong to the workspace.");
+        }
+
+        // Writers for one repository take the lock in a fixed order. The existence read below is only correct while no
+        // other run inserts the same candidates; without the lock a concurrent run fails on the primary key.
+        foreach (var repository in repositories.OrderBy(r => r.Value))
+        {
+            var lockKey = $"candidate-links:{repository.Value}";
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))", ct);
+        }
+
+        var ids = byId.Keys.ToList();
+        var existing = (await db.Relationships.AsNoTracking()
+            .Where(r => r.WorkspaceId == workspace && ids.Contains(r.Id))
+            .Select(r => r.Id)
+            .ToListAsync(ct))
+            .ToHashSet();
+
+        // A candidate is written once. A re-run, or a later document version that names the pair again, keeps the first row.
+        var changed = 0;
+        foreach (var (id, candidate) in byId)
+        {
+            if (existing.Contains(id))
+            {
+                continue;
+            }
+
+            var evidence = candidate.Evidence;
+            db.Relationships.Add(new Relationship
+            {
+                Id = id,
+                WorkspaceId = workspace,
+                RepositoryId = candidate.Repository,
+                SourceKind = EntityKind.Issue,
+                SourceId = IssueId.For(workspace, candidate.IssueKey).Value,
+                Type = RelationshipType.RelatesToFile,
+                TargetKind = EntityKind.File,
+                TargetId = candidate.FileId,
+                Origin = Origin.Candidate,
+                Confidence = candidate.Confidence,
+                Evidence = new SourceEvidence(null, evidence.ToMarker(), evidence.StartLine, evidence.EndLine),
+                LinkEvidence = evidence,
+                CandidateConfidence = candidate.Confidence,
+                CandidateStatus = LinkReviewStatus.Proposed,
+                ExtractionMethod = CandidateExtractionMethod,
+                AnalyzerVersion = LinkerVersion,
+                ValidFromVersion = 0,
+            });
+            changed++;
+        }
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        db.ChangeTracker.Clear();
+        return changed;
+    }
+
+    public async Task<IReadOnlyList<SourceChunkText>> GetCurrentSourceChunksAsync(
+        WorkspaceId workspace,
+        RepositoryId repository,
+        CancellationToken ct)
+    {
+        var languages = SourceCommentLanguages;
+        return await db.SourceChunks.AsNoTracking()
+            .Where(c => c.WorkspaceId == workspace
+                        && c.RepositoryId == repository
+                        && c.ValidToVersion == null
+                        && c.Language != null
+                        && languages.Contains(c.Language))
+            .OrderBy(c => c.Path)
+            .ThenBy(c => c.StartLine)
+            .Select(c => new SourceChunkText(c.Path, c.Language!, c.CommitSha, c.StartLine, c.Text))
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<CandidateLinkRow>> GetCandidateLinksAsync(WorkspaceId workspace, string issueKey, CancellationToken ct)
+    {
+        var issueId = IssueId.For(workspace, issueKey).Value;
+        var rows = await db.Relationships.AsNoTracking()
+            .Where(r => r.WorkspaceId == workspace
+                        && r.Origin == Origin.Candidate
+                        && r.SourceKind == EntityKind.Issue
+                        && r.SourceId == issueId
+                        && r.Type == RelationshipType.RelatesToFile)
+            .Select(r => new { FileId = r.TargetId!.Value, r.CandidateConfidence, r.CandidateStatus, r.LinkEvidence })
+            .ToListAsync(ct);
+
+        // The path is not on the row (a resolved target holds only its id), so it is read from the file row.
+        var fileIds = rows.Select(r => new FileId(r.FileId)).Distinct().ToArray();
+        var paths = fileIds.Length == 0
+            ? new Dictionary<Guid, string>()
+            : await db.Files.AsNoTracking()
+                .Where(f => f.WorkspaceId == workspace && fileIds.Contains(f.Id))
+                .ToDictionaryAsync(f => f.Id.Value, f => f.Path, ct);
+
+        return rows
+            .Where(r => paths.ContainsKey(r.FileId) && r.CandidateConfidence is not null && r.CandidateStatus is not null && r.LinkEvidence is not null)
+            .OrderBy(r => paths[r.FileId], StringComparer.Ordinal)
+            .Select(r => new CandidateLinkRow(paths[r.FileId], r.FileId, r.CandidateConfidence!.Value, r.CandidateStatus!.Value, r.LinkEvidence!))
+            .ToList();
     }
 
     // ck_relationships_target allows either a resolved target or an external key, never both.

@@ -164,6 +164,9 @@ internal sealed class RelationshipConfiguration : IEntityTypeConfiguration<Relat
         b.ToTable(t => t.HasCheckConstraint(
             "ck_relationships_link_evidence",
             "\"Origin\" <> 'SourceLink' OR \"LinkEvidence\" IS NOT NULL"));
+        b.ToTable(t => t.HasCheckConstraint(
+            "ck_relationships_candidate",
+            "\"Origin\" <> 'Candidate' OR (\"LinkEvidence\" IS NOT NULL AND \"CandidateConfidence\" IS NOT NULL AND \"CandidateConfidence\" <> 'High' AND \"CandidateStatus\" IS NOT NULL)"));
 
         b.HasIndex(x => new { x.WorkspaceId, x.SourceId, x.Type });
         b.HasIndex(x => new { x.WorkspaceId, x.TargetId, x.Type });

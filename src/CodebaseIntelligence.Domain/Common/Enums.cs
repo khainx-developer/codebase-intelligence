@@ -70,6 +70,9 @@ public enum RelationshipType
     // Explicit links: a source states a Jira key or a repository file path outright.
     MentionsIssue,
     MentionsFile,
+
+    // Candidate link: an issue and a file that one document section names together. Never a fact; see Origin.Candidate.
+    RelatesToFile,
 }
 
 /// <summary>How a piece of knowledge came to exist. Facts and AI interpretations are never mixed.</summary>
@@ -81,6 +84,9 @@ public enum Origin
 
     /// <summary>Deterministic fact read from a non-Git source system such as Jira.</summary>
     SourceSystem,
+
+    /// <summary>Heuristic proposal that two things may be related. Not a fact and not AI output; it has a review status.</summary>
+    Candidate,
 }
 
 public enum Confidence
@@ -134,6 +140,14 @@ public enum ChunkKind
 {
     Symbol,
     DocSection,
+}
+
+/// <summary>Review state of a candidate link. A candidate starts Proposed and only a person moves it on.</summary>
+public enum LinkReviewStatus
+{
+    Proposed,
+    Accepted,
+    Rejected,
 }
 
 public enum InterpretationStatus

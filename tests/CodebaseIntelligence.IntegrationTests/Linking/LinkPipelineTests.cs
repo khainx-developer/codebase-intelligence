@@ -174,7 +174,8 @@ public sealed class LinkPipelineTests(PostgresFixture postgres) : IClassFixture<
 
         await RunAsync(ws, repo);
 
-        Assert.Equal(3, before.Count);
+        // Three stated links and the one candidate that the same section produces.
+        Assert.Equal(4, before.Count);
         Assert.Equal(before, await RawRowsAsync(ws, 1));
         Assert.Equal(3, (await LinksAsync(ws)).Count);
     }
