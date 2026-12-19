@@ -7,6 +7,8 @@ public interface IExplicitLinkService
 {
     Task<LinkResult> LinkGitAsync(GitLinkInput input, CancellationToken ct);
 
+    Task<LinkResult> LinkSourceCommentsAsync(WorkspaceId workspace, RepositoryId repository, CancellationToken ct);
+
     Task<LinkResult> LinkDocumentsAsync(
         WorkspaceId workspace,
         RepositoryId repository,

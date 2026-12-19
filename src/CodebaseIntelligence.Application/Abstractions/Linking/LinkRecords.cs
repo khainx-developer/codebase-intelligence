@@ -21,3 +21,26 @@ public sealed record LinkRecord(
 public sealed record LinkDocumentInfo(DocumentId Id, int Version, string ContentHash, IReadOnlyList<LinkSectionInfo> Sections);
 
 public sealed record LinkSectionInfo(SectionId Id, int Level, int StartLine, int EndLine);
+
+/// <summary>
+/// A candidate link to store: an ingested issue and a current file that one document section named together.
+/// Stored with <see cref="Origin.Candidate"/>; never a fact.
+/// </summary>
+public sealed record CandidateLinkRecord(
+    RepositoryId Repository,
+    string IssueKey,
+    Guid FileId,
+    string Path,
+    LinkEvidence Evidence,
+    Confidence Confidence);
+
+/// <summary>A current source chunk's text, read from the ingestion output, for scanning source comments.</summary>
+public sealed record SourceChunkText(string Path, string Language, string CommitSha, int StartLine, string Text);
+
+/// <summary>A stored candidate link as read back for one issue.</summary>
+public sealed record CandidateLinkRow(
+    string Path,
+    Guid FileId,
+    Confidence Confidence,
+    LinkReviewStatus Status,
+    LinkEvidence Evidence);

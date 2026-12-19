@@ -19,6 +19,9 @@ public sealed class ExplicitLinkServiceTests
         public Dictionary<string, LinkDocumentInfo> Documents { get; } = [];
         public List<LinkRecord> Saved { get; } = [];
         public int SaveCalls { get; private set; }
+        public List<CandidateLinkRecord> Candidates { get; } = [];
+        public List<SourceChunkText> Chunks { get; } = [];
+        public List<CandidateLinkRow> CandidateRows { get; } = [];
 
         public Task<IReadOnlySet<string>> GetKnownProjectKeysAsync(WorkspaceId workspace, CancellationToken ct) =>
             Task.FromResult<IReadOnlySet<string>>(KnownProjects);
@@ -39,6 +42,18 @@ public sealed class ExplicitLinkServiceTests
             Saved.AddRange(links);
             return Task.FromResult(links.Count);
         }
+
+        public Task<int> SaveCandidatesAsync(WorkspaceId workspace, IReadOnlyList<CandidateLinkRecord> candidates, CancellationToken ct)
+        {
+            Candidates.AddRange(candidates);
+            return Task.FromResult(candidates.Count);
+        }
+
+        public Task<IReadOnlyList<SourceChunkText>> GetCurrentSourceChunksAsync(WorkspaceId workspace, RepositoryId repository, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<SourceChunkText>>(Chunks);
+
+        public Task<IReadOnlyList<CandidateLinkRow>> GetCandidateLinksAsync(WorkspaceId workspace, string issueKey, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<CandidateLinkRow>>(CandidateRows);
     }
 
     private static GitLinkInput Git(
@@ -299,5 +314,82 @@ public sealed class ExplicitLinkServiceTests
 
         Assert.Equal(4, store.Saved.Count);
         Assert.All(store.Saved, l => l.Evidence.Validate());
+    }
+
+    [Fact]
+    public async Task Key_and_file_named_in_one_section_become_a_candidate_with_provenance()
+    {
+        var store = new FakeLinkStore();
+        store.Issues.Add("PAY-1");
+        var fileId = Guid.NewGuid();
+        store.Files["src/Pay.cs"] = fileId;
+        store.Documents["docs/a.md"] = DocInfo("h1", (1, 1, 1, 3));
+
+        var result = await new ExplicitLinkService(store).LinkDocumentsAsync(
+            Workspace, Repository, [DocText("# Pay\nPAY-1 covers `src/Pay.cs`\n")], Ct);
+
+        var candidate = Assert.Single(store.Candidates);
+        Assert.Equal("PAY-1", candidate.IssueKey);
+        Assert.Equal("src/Pay.cs", candidate.Path);
+        Assert.Equal(fileId, candidate.FileId);
+        Assert.Equal(Confidence.Low, candidate.Confidence);
+        Assert.Equal(EntityKind.Section, candidate.Evidence.SourceKind);
+        Assert.Equal(2, candidate.Evidence.DocumentVersion);
+        Assert.Equal(2, candidate.Evidence.StartLine);
+        Assert.Equal("PAY-1", candidate.Evidence.JiraKey);
+        Assert.Equal(1, result.Candidates);
+
+        // The stated links are still stored as facts; the candidate is in addition to them.
+        Assert.Contains(store.Saved, l => l.Type == RelationshipType.MentionsIssue && l.TargetKey == "PAY-1");
+        Assert.Contains(store.Saved, l => l.Type == RelationshipType.MentionsFile && l.TargetKey == "src/Pay.cs");
+    }
+
+    [Fact]
+    public async Task No_candidate_when_the_issue_is_not_ingested()
+    {
+        var store = new FakeLinkStore();
+        var fileId = Guid.NewGuid();
+        store.Files["src/Pay.cs"] = fileId;
+        store.Documents["docs/a.md"] = DocInfo("h1", (1, 1, 1, 3));
+
+        var result = await new ExplicitLinkService(store).LinkDocumentsAsync(
+            Workspace, Repository, [DocText("# Pay\nPAY-1 covers `src/Pay.cs`\n")], Ct);
+
+        Assert.Empty(store.Candidates);
+        Assert.Equal(0, result.Candidates);
+        Assert.Contains(store.Saved, l => l.Type == RelationshipType.MentionsIssue && l.TargetKey == "PAY-1" && l.TargetId is null);
+    }
+
+    [Fact]
+    public async Task No_candidate_when_the_key_and_the_file_are_in_different_sections()
+    {
+        var store = new FakeLinkStore();
+        store.Issues.Add("PAY-1");
+        store.Files["src/Pay.cs"] = Guid.NewGuid();
+        store.Documents["docs/a.md"] = DocInfo("h1", (1, 1, 1, 2), (2, 1, 3, 4));
+
+        await new ExplicitLinkService(store).LinkDocumentsAsync(
+            Workspace, Repository, [DocText("# A\nPAY-1 here\n# B\nSee `src/Pay.cs`\n")], Ct);
+
+        Assert.Empty(store.Candidates);
+    }
+
+    [Fact]
+    public async Task Jira_key_in_a_source_comment_is_stored_against_the_file_at_that_commit()
+    {
+        var store = new FakeLinkStore();
+        store.Chunks.Add(new SourceChunkText("src/Pay.cs", "CSharp", "abc123", 10, "// PAY-1 handles refunds\nvar x = \"PAY-2\";\n"));
+
+        var result = await new ExplicitLinkService(store).LinkSourceCommentsAsync(Workspace, Repository, Ct);
+
+        var link = Assert.Single(store.Saved);
+        Assert.Equal(EntityKind.File, link.SourceKind);
+        Assert.Equal(LinkSourceIds.ForSourceFile(Repository.ToString(), "src/Pay.cs", "abc123"), link.SourceId);
+        Assert.Equal(RelationshipType.MentionsIssue, link.Type);
+        Assert.Equal("PAY-1", link.TargetKey);
+        Assert.Equal(EntityKind.File, link.Evidence.SourceKind);
+        Assert.Equal("abc123", link.Evidence.CommitSha);
+        Assert.Equal(10, link.Evidence.StartLine);
+        Assert.Equal(0, result.Candidates);
     }
 }

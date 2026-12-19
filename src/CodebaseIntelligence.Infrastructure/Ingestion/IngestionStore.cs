@@ -552,6 +552,7 @@ internal sealed class IngestionStore(AppDbContext db, TimeProvider time, ILogger
                         && r.RepositoryId == job.RepositoryId
                         && r.ValidToVersion == null
                         && r.Origin != Origin.SourceLink
+                        && r.Origin != Origin.Candidate
                         && !extractedRelIds.Contains(r.Id))
             .ExecuteUpdateAsync(r => r.SetProperty(x => x.ValidToVersion, version.Number), ct);
 

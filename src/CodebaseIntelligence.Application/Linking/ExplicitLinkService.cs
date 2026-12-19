@@ -55,6 +55,38 @@ public sealed class ExplicitLinkService(ILinkStore store) : IExplicitLinkService
         return await FinishAsync(run, ct);
     }
 
+    /// <summary>
+    /// Jira keys written in the comments of the repository's current source. The source is the file at the commit
+    /// that the chunk was read from, so a link stays commit-scoped.
+    /// </summary>
+    public async Task<LinkResult> LinkSourceCommentsAsync(WorkspaceId workspace, RepositoryId repository, CancellationToken ct)
+    {
+        var run = new Run(workspace, repository);
+        var repositoryText = repository.ToString();
+        var chunks = await store.GetCurrentSourceChunksAsync(workspace, repository, ct);
+
+        foreach (var chunk in chunks)
+        {
+            var path = DeterministicId.NormalizePath(chunk.Path);
+            var sourceId = LinkSourceIds.ForSourceFile(repositoryText, path, chunk.CommitSha);
+            var text = run.Cap(chunk.Text, path);
+            foreach (var comment in SourceCommentScanner.Scan(chunk.Language, text, chunk.StartLine))
+            {
+                foreach (var (key, _) in JiraKeyExtractor.Extract(comment.Text))
+                {
+                    run.AddJiraMention(
+                        EntityKind.File,
+                        sourceId,
+                        null,
+                        key,
+                        new LinkEvidence(repositoryText, EntityKind.File, path, null, chunk.CommitSha, comment.Line, comment.Line, key));
+                }
+            }
+        }
+
+        return await FinishAsync(run, ct);
+    }
+
     public async Task<LinkResult> LinkDocumentsAsync(
         WorkspaceId workspace,
         RepositoryId repository,
@@ -91,15 +123,13 @@ public sealed class ExplicitLinkService(ILinkStore store) : IExplicitLinkService
                 return section is null ? (EntityKind.Document, info.Id.Value) : (EntityKind.Section, section.Id.Value);
             }
 
+            var sectionKeys = new List<SectionKey>();
             foreach (var (key, line) in JiraKeyExtractor.Extract(text))
             {
                 var (kind, id) = SourceAt(line);
-                run.AddJiraMention(
-                    kind,
-                    id,
-                    info.Version,
-                    key,
-                    new LinkEvidence(repositoryText, kind, path, info.Version, null, line, line, key));
+                var evidence = new LinkEvidence(repositoryText, kind, path, info.Version, null, line, line, key);
+                run.AddJiraMention(kind, id, info.Version, key, evidence);
+                sectionKeys.Add(new SectionKey(kind, id, key));
             }
 
             var mentions = MarkdownPathExtractor.Extract(text);
@@ -109,17 +139,26 @@ public sealed class ExplicitLinkService(ILinkStore store) : IExplicitLinkService
             }
 
             var files = await store.GetIndexedFilesAsync(workspace, repository, mentions.Select(m => m.Path).Distinct(StringComparer.Ordinal).ToArray(), ct);
+            var sectionPaths = new List<SectionPath>();
             foreach (var (mentionedPath, line) in mentions)
             {
                 var (kind, id) = SourceAt(line);
                 files.TryGetValue(mentionedPath, out var fileId);
-                run.AddPathMention(
-                    kind,
-                    id,
-                    info.Version,
-                    mentionedPath,
-                    fileId == Guid.Empty ? null : fileId,
-                    new LinkEvidence(repositoryText, kind, path, info.Version, null, line, line, null));
+                var evidence = new LinkEvidence(repositoryText, kind, path, info.Version, null, line, line, null);
+                run.AddPathMention(kind, id, info.Version, mentionedPath, fileId == Guid.Empty ? null : fileId, evidence);
+                if (fileId != Guid.Empty)
+                {
+                    sectionPaths.Add(new SectionPath(kind, id, mentionedPath, fileId, evidence));
+                }
+            }
+
+            // A key and a file path in the same section is a candidate, never a stated link.
+            foreach (var key in sectionKeys)
+            {
+                foreach (var target in sectionPaths.Where(p => p.Kind == key.Kind && p.Id == key.Id))
+                {
+                    run.AddCandidate(key.Key, target.Path, target.FileId, target.Evidence with { JiraKey = key.Key });
+                }
             }
         }
 
@@ -150,9 +189,11 @@ public sealed class ExplicitLinkService(ILinkStore store) : IExplicitLinkService
             run.Warn("Ignored key-like text with unknown Jira project prefixes: " + string.Join(", ", unknownPrefixes) + ".");
         }
 
-        var existing = jira.Count == 0
+        // Candidates need the same issue check as stated links: only an ingested issue can be a candidate target.
+        var keysToCheck = jira.Select(p => p.TargetKey).Concat(run.Candidates.Select(c => c.IssueKey)).Distinct(StringComparer.Ordinal).ToArray();
+        var existing = keysToCheck.Length == 0
             ? new HashSet<string>(StringComparer.Ordinal)
-            : (await store.GetExistingIssueKeysAsync(run.Workspace, jira.Select(p => p.TargetKey).Distinct(StringComparer.Ordinal).ToArray(), ct)).ToHashSet(StringComparer.Ordinal);
+            : (await store.GetExistingIssueKeysAsync(run.Workspace, keysToCheck, ct)).ToHashSet(StringComparer.Ordinal);
 
         var records = new List<LinkRecord>();
         var resolved = 0;
@@ -190,8 +231,14 @@ public sealed class ExplicitLinkService(ILinkStore store) : IExplicitLinkService
             run.Warn($"{unresolvedPaths.Count} path mention(s) match no indexed file and were not stored, for example: {sample}.");
         }
 
+        var candidates = run.Candidates
+            .Where(c => existing.Contains(c.IssueKey))
+            .Select(c => new CandidateLinkRecord(run.Repository, c.IssueKey, c.FileId, c.Path, c.Evidence, CandidateLinkRules.SharedDocumentSectionConfidence))
+            .ToList();
+
         var stored = records.Count == 0 ? 0 : await store.SaveLinksAsync(run.Workspace, records, ct);
-        return new LinkResult(stored, resolved, unresolved, unknownPrefixes.Count, unresolvedPaths.Count, run.Warnings);
+        var storedCandidates = candidates.Count == 0 ? 0 : await store.SaveCandidatesAsync(run.Workspace, candidates, ct);
+        return new LinkResult(stored, resolved, unresolved, unknownPrefixes.Count, unresolvedPaths.Count, run.Warnings, storedCandidates);
     }
 
     private static void EnforceCap(int count, string what)
@@ -215,15 +262,23 @@ public sealed class ExplicitLinkService(ILinkStore store) : IExplicitLinkService
             new(repository, SourceKind, SourceId, SourceVersion, Type, TargetKey, targetKind, targetId, Evidence);
     }
 
+    private sealed record SectionKey(EntityKind Kind, Guid Id, string Key);
+
+    private sealed record SectionPath(EntityKind Kind, Guid Id, string Path, Guid FileId, LinkEvidence Evidence);
+
+    private sealed record CandidateSeed(string IssueKey, string Path, Guid FileId, LinkEvidence Evidence);
+
     private sealed class Run(WorkspaceId workspace, RepositoryId repository)
     {
         // First occurrence wins, so a key repeated in one source keeps its first line.
         private readonly Dictionary<(EntityKind, Guid, RelationshipType, string), Pending> _byKey = [];
+        private readonly Dictionary<(string, string), CandidateSeed> _candidates = [];
         private readonly List<string> _warnings = [];
 
         public WorkspaceId Workspace { get; } = workspace;
         public RepositoryId Repository { get; } = repository;
         public IEnumerable<Pending> Pending => _byKey.Values;
+        public IEnumerable<CandidateSeed> Candidates => _candidates.Values;
         public IReadOnlyList<string> Warnings => _warnings;
 
         public void Warn(string message)
@@ -263,6 +318,10 @@ public sealed class ExplicitLinkService(ILinkStore store) : IExplicitLinkService
 
         public void AddPathMention(EntityKind sourceKind, Guid sourceId, int? sourceVersion, string path, Guid? fileId, LinkEvidence evidence) =>
             Add(new Pending(sourceKind, sourceId, sourceVersion, RelationshipType.MentionsFile, path, fileId, evidence));
+
+        // One candidate per issue and file: the first section that names both keeps its evidence.
+        public void AddCandidate(string issueKey, string path, Guid fileId, LinkEvidence evidence) =>
+            _candidates.TryAdd((issueKey, path), new CandidateSeed(issueKey, path, fileId, evidence));
 
         private void Add(Pending pending) =>
             _byKey.TryAdd((pending.SourceKind, pending.SourceId, pending.Type, pending.TargetKey), pending);
