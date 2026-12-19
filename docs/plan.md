@@ -96,7 +96,7 @@ Goal: empty but correct skeleton that builds, tests, and runs Postgres locally.
 - [ ] Document connector: Word and PDF
 - [x] Canonical entities: Issue, AcceptanceCriterion, Document, Section (Issue and AcceptanceCriterion done with the Jira connector; Document and Section done for M4 slice 2)
 - [x] Linking slice 3a: explicit links from Jira keys (commit messages, branch names, PR title and body supplied as input), Markdown documents and sections, and code file paths in documents; evidence on every link, `Origin.SourceLink` ([ADR 0026](decisions/0026-links-reuse-relationship-table.md), [ADR 0027](decisions/0027-link-evidence-record.md))
-- [ ] Linking slice 3b: candidate links with provenance + confidence, source-comment links, symbol-name matching
+- [x] Linking slice 3b: candidate links with provenance + confidence and source-comment links ([ADR 0031](decisions/0031-candidate-and-comment-links.md)). Symbol-name matching is not part of this slice and stays unticked.
 - [x] Cross-source search; issue context assembly (M4 slice 4a: read ports and Application services for requirements, issue context, related issues and documentation, with bounded, redacted, evidence-carrying output; [ADR 0029](decisions/0029-requirements-and-documentation-read-services.md)). Search stays per source type (issues and criteria, documents and sections) with no mixed ranking across the two.
 - [ ] MCP: `search_requirements`, `get_issue_context`, `get_related_issues`, `search_documentation`, `get_document_section` (slice 4b; the services behind them are done)
 
