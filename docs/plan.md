@@ -2,7 +2,7 @@
 
 Derived from [codebase-intelligence-platform-architecture.md](../codebase-intelligence-platform-architecture.md). Platform: .NET 10, modular monolith, PostgreSQL.
 
-**Current focus:** M4 Jira and document connectors. The Jira connector (slice 1), the Markdown document connector (slice 2) and explicit links between issues, git references, documents and code files (slice 3a) are done; the services (slice 4a), the MCP tools (slice 4b), candidate links and source-comment links (slice 3b) are done; symbol-name matching is the remaining linking work. M2 manual agent validation still open. M3 semantic knowledge and retrieval is complete (see [ADR 0022](decisions/0022-m3-retrieval-storage-and-ranking.md), [ADR 0023](decisions/0023-mcp-audit-m3-tool-arguments.md)).
+**Current focus:** M4 Jira and document connectors. The repo management UI is specified in [requirements-repo-management-app.md](requirements-repo-management-app.md) and not yet built. The Jira connector (slice 1), the Markdown document connector (slice 2) and explicit links between issues, git references, documents and code files (slice 3a) are done; the services (slice 4a), the MCP tools (slice 4b), candidate links and source-comment links (slice 3b) are done; symbol-name matching is the remaining linking work. M2 manual agent validation still open. M3 semantic knowledge and retrieval is complete (see [ADR 0022](decisions/0022-m3-retrieval-storage-and-ranking.md), [ADR 0023](decisions/0023-mcp-audit-m3-tool-arguments.md)).
 
 Strategy: vertical slices. The first target is the architecture doc's section 20 slice: two repos indexed, symbol search and dependency lookup exposed via API and MCP, tested with a real agent.
 
@@ -125,7 +125,8 @@ Goal: empty but correct skeleton that builds, tests, and runs Postgres locally.
 
 - [ ] Observability (OpenTelemetry tracing/metrics wired in Api; add Worker + custom metrics): ingestion, knowledge quality, and MCP metrics (architecture section 18)
 - [ ] Security: secret storage, redaction, exclusion rules, audit, retention policy
-- [ ] React + TypeScript knowledge explorer UI (after M2; not on the critical path)
+- [ ] React + TypeScript knowledge explorer UI (after M2; not on the critical path). Repo management and explorer requirements: [requirements-repo-management-app.md](requirements-repo-management-app.md). Not started in code.
+- [ ] UI backend gaps: `GET /workspaces/{id}/repositories` (GAP-1, service exists), ingestion job list endpoint (GAP-2)
 - [ ] Docs: keep this plan and ADRs current
 
 ## Risks to watch
@@ -136,6 +137,7 @@ Goal: empty but correct skeleton that builds, tests, and runs Postgres locally.
 | Unresolved references reduce graph quality | Store confidence, track unresolved-reference metric |
 | Embedding misses identifiers | Hybrid retrieval in M3 |
 | Scope creep into later phases | Plan-status skill and "current focus" line |
+| Dependabot bumps break the build (open PRs #19, #21, #23 fail CI: SYSLIB0066 in unit tests, NU1608 Workspaces version mismatch, TypeScript 7 test failure) | Merge only green bumps; fix or pin the failing ones in their own change |
 
 
 
