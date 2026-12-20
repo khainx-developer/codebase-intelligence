@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../api/client";
-import { messageForError } from "./errors";
+import { WORKSPACE_KEY_REQUIRED_MESSAGE, messageForError } from "./errors";
 
 describe("messageForError (SEC-5)", () => {
   it("gives a 401 and a 404 different messages", () => {
@@ -23,5 +23,11 @@ describe("messageForError (SEC-5)", () => {
     expect(messageForError(Object.assign(new Error("aborted"), { name: "AbortError" }))).toBe(
       "The request was cancelled.",
     );
+  });
+});
+
+describe("workspace key hint", () => {
+  it("points the admin to API keys", () => {
+    expect(WORKSPACE_KEY_REQUIRED_MESSAGE).toBe("Create a workspace key in API keys to use this");
   });
 });

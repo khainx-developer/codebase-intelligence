@@ -1,68 +1,67 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { ApiClient } from "../api/client";
-import { createWorkspaceCall, getWorkspaceCall } from "../api/resources";
-import type { WorkspaceDto } from "../api/types";
+import { createWorkspaceCall, listWorkspacesCall } from "../api/resources";
+import type { Page, WorkspaceDto } from "../api/types";
 import { messageForError } from "../lib/errors";
 import { idOf } from "../lib/ids";
+import { clampLimit, hasMorePages } from "../lib/paging";
 import { requireText } from "../lib/validation";
-import { ErrorText, Field, Section } from "./shared";
+import { filterWorkspacesByName, mergeWorkspacePage } from "../lib/workspaces";
+import { ErrorText, Field, LoadMore, Section, Warnings } from "./shared";
 
 export function WorkspacePanel({
   adminClient,
-  hasAdminSecret,
-  workspaceId,
-  onWorkspaceId,
+  onOpen,
 }: {
   adminClient: ApiClient;
-  hasAdminSecret: boolean;
-  workspaceId: string;
-  onWorkspaceId: (id: string) => void;
+  onOpen: (workspace: WorkspaceDto) => void;
 }) {
+  const [workspaces, setWorkspaces] = useState<WorkspaceDto[]>([]);
+  const [page, setPage] = useState<Page<WorkspaceDto> | null>(null);
+  const [search, setSearch] = useState("");
   const [name, setName] = useState("");
-  const [created, setCreated] = useState<WorkspaceDto | null>(null);
-  const [viewed, setViewed] = useState<WorkspaceDto | null>(null);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+
+  async function load(cursor: string | null) {
+    setLoading(true);
+    try {
+      const next = await listWorkspacesCall(adminClient, { limit: clampLimit(50), cursor });
+      setPage(next);
+      setWorkspaces((shown) => (cursor === null ? next.items : mergeWorkspacePage(shown, next.items)));
+      setError(null);
+    } catch (failure) {
+      setError(messageForError(failure));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void load(null);
+  }, [adminClient]);
 
   async function create(event: FormEvent) {
     event.preventDefault();
-    const problem = !hasAdminSecret ? "Enter the admin secret in the session panel first." : requireText(name, "Name");
+    const problem = requireText(name, "Name");
     if (problem) {
-      setError(problem);
+      setCreateError(problem);
       return;
     }
-    setBusy(true);
-    setError(null);
+    setLoading(true);
+    setCreateError(null);
     try {
       const workspace = await createWorkspaceCall(adminClient, name.trim());
-      setCreated(workspace);
-      onWorkspaceId(idOf(workspace.id));
+      setName("");
+      onOpen(workspace);
     } catch (failure) {
-      setError(messageForError(failure));
-    } finally {
-      setBusy(false);
+      setCreateError(messageForError(failure));
+      setLoading(false);
     }
   }
 
-  async function view() {
-    const problem = !hasAdminSecret
-      ? "Enter the admin secret in the session panel first."
-      : requireText(workspaceId, "Workspace ID");
-    if (problem) {
-      setError(problem);
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      setViewed(await getWorkspaceCall(adminClient, workspaceId));
-    } catch (failure) {
-      setViewed(null);
-      setError(messageForError(failure));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const visible = filterWorkspacesByName(workspaces, search);
 
   return (
     <>
@@ -71,35 +70,42 @@ export function WorkspacePanel({
           <Field label="Workspace name">
             <input value={name} onChange={(event) => setName(event.target.value)} />
           </Field>
-          <button type="submit" disabled={busy}>
+          <button type="submit" disabled={loading}>
             Create workspace
           </button>
         </form>
-        {created ? (
-          <p role="status">
-            Created <strong>{created.name}</strong>. Workspace ID: <code>{idOf(created.id)}</code>. The session now uses
-            this ID.
-          </p>
-        ) : null}
+        <ErrorText message={createError} />
       </Section>
 
-      <Section title="View a workspace">
-        <p className="hint">Uses the Workspace ID from the session panel.</p>
-        <button type="button" onClick={view} disabled={busy}>
-          Show workspace
-        </button>
-        {viewed ? (
-          <dl>
-            <dt>Name</dt>
-            <dd>{viewed.name}</dd>
-            <dt>ID</dt>
-            <dd>
-              <code>{idOf(viewed.id)}</code>
-            </dd>
-            <dt>Created</dt>
-            <dd>{new Date(viewed.createdAt).toLocaleString()}</dd>
-          </dl>
-        ) : null}
+      <Section title="Workspaces (newest first)">
+        <Field label="Search by name (loaded workspaces only)">
+          <input value={search} onChange={(event) => setSearch(event.target.value)} />
+        </Field>
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Created</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((workspace) => (
+              <tr key={idOf(workspace.id)}>
+                <td>{workspace.name}</td>
+                <td>{new Date(workspace.createdAt).toLocaleString()}</td>
+                <td>
+                  <button type="button" className="secondary" onClick={() => onOpen(workspace)}>
+                    Open
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {page && visible.length === 0 ? <p className="hint">No workspaces match.</p> : null}
+        {page ? <Warnings truncated={page.truncated} warnings={page.warnings} /> : null}
+        <LoadMore visible={hasMorePages(page)} loading={loading} onClick={() => void load(page?.nextCursor ?? null)} />
         <ErrorText message={error} />
       </Section>
     </>

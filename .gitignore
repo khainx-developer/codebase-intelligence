@@ -10,3 +10,4 @@ TestResults/
 appsettings.*.local.json
 .claude/settings.local.json
 data/
+.dev/

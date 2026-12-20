@@ -20,3 +20,6 @@ export function messageForError(error: unknown): string {
   }
   return "The API could not be reached. Check that the API is running.";
 }
+
+// Shown by every screen that calls a workspace route, which an admin secret cannot (the admin creates a key first).
+export const WORKSPACE_KEY_REQUIRED_MESSAGE = "Create a workspace key in API keys to use this";

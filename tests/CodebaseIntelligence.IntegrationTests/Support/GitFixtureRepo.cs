@@ -78,6 +78,7 @@ public sealed class GitFixtureRepo : IDisposable
     private void Run(params string[] args)
     {
         using var process = Start(args);
+        _ = Drain(process);
         process.WaitForExit();
         if (process.ExitCode != 0)
         {
@@ -88,7 +89,7 @@ public sealed class GitFixtureRepo : IDisposable
     private string RunOutput(params string[] args)
     {
         using var process = Start(args);
-        var output = process.StandardOutput.ReadToEnd();
+        var output = Drain(process);
         process.WaitForExit();
         if (process.ExitCode != 0)
         {
@@ -96,6 +97,15 @@ public sealed class GitFixtureRepo : IDisposable
         }
 
         return output;
+    }
+
+    // Reads stderr concurrently so a verbose git command (e.g. commit of many files) cannot block on a full pipe.
+    private static string Drain(Process process)
+    {
+        var stderr = process.StandardError.ReadToEndAsync();
+        var stdout = process.StandardOutput.ReadToEnd();
+        stderr.GetAwaiter().GetResult();
+        return stdout;
     }
 
     private Process Start(string[] args)

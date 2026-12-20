@@ -13,7 +13,7 @@ import { idOf } from "../lib/ids";
 import { appendPage, clampLimit, hasMorePages } from "../lib/paging";
 import { requireText, validateDepth } from "../lib/validation";
 import { ArchitecturePanel, ContextPanel } from "./ExplorerInsights";
-import { ErrorText, Field, LimitSelect, LoadMore, RepoSelect, Section, Warnings } from "./shared";
+import { ErrorText, Field, LimitSelect, LoadMore, NeedsKey, RepoSelect, Section, Warnings } from "./shared";
 
 type ExplorerTab = "symbols" | "files" | "architecture" | "context";
 
@@ -46,11 +46,7 @@ export function ExplorerPanel({ client, workspaceId, hasKey }: { client: ApiClie
   }, [client, workspaceId, ready]);
 
   if (!ready) {
-    return (
-      <Section title="Explorer">
-        <p className="hint">Enter a Workspace ID and a workspace key in the session panel.</p>
-      </Section>
-    );
+    return <NeedsKey title="Explorer" />;
   }
 
   return (

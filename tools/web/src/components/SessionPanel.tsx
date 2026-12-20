@@ -1,52 +1,56 @@
-import { Field, Section } from "./shared";
+import { Section } from "./shared";
 
-// SEC-2: the admin secret lives in this React state only. SEC-3 is applied as the client
-// module already documents: workspace keys are kept in memory too, never in browser storage.
+// SEC-2, SEC-3: both secrets live in React state only. Nothing is written to browser storage.
 export interface Session {
   adminSecret: string;
   workspaceKey: string;
-  workspaceId: string;
 }
 
-export const EMPTY_SESSION: Session = { adminSecret: "", workspaceKey: "", workspaceId: "" };
+export const EMPTY_SESSION: Session = { adminSecret: "", workspaceKey: "" };
 
-export function SessionPanel({ session, onChange }: { session: Session; onChange: (next: Session) => void }) {
+export function SignInPanel({
+  secret,
+  busy,
+  error,
+  onSecret,
+  onSubmit,
+}: {
+  secret: string;
+  busy: boolean;
+  error: string | null;
+  onSecret: (value: string) => void;
+  onSubmit: () => void;
+}) {
   return (
-    <Section title="Session">
-      <p className="hint">
-        Keys stay in memory for this page only. Reloading the page or closing the tab clears them.
-      </p>
-      <Field label="Admin secret">
-        <input
-          type="password"
-          autoComplete="off"
-          value={session.adminSecret}
-          onChange={(event) => onChange({ ...session, adminSecret: event.target.value })}
-        />
-      </Field>
-      <Field label="Workspace ID">
-        <input
-          type="text"
-          autoComplete="off"
-          value={session.workspaceId}
-          onChange={(event) => onChange({ ...session, workspaceId: event.target.value.trim() })}
-        />
-      </Field>
-      <Field label="Workspace key">
-        <input
-          type="password"
-          autoComplete="off"
-          value={session.workspaceKey}
-          onChange={(event) => onChange({ ...session, workspaceKey: event.target.value })}
-        />
-      </Field>
-      <button
-        type="button"
-        className="secondary"
-        onClick={() => onChange({ ...session, adminSecret: "", workspaceKey: "" })}
-      >
-        Forget keys
-      </button>
-    </Section>
+    <div className="signin">
+      <Section title="Codebase Intelligence admin">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSubmit();
+          }}
+        >
+          <label className="field">
+            <span>Admin secret</span>
+            <input
+              type="password"
+              autoComplete="off"
+              autoFocus
+              value={secret}
+              onChange={(event) => onSecret(event.target.value)}
+            />
+          </label>
+          <button type="submit" disabled={busy || secret.trim() === ""}>
+            {busy ? "Signing in..." : "Sign in"}
+          </button>
+        </form>
+        {error ? (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        ) : null}
+        <p className="hint">The secret stays in memory for this page only. Reloading the page signs you out.</p>
+      </Section>
+    </div>
   );
 }

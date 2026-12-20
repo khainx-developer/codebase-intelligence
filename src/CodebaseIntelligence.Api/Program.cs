@@ -4,6 +4,7 @@ using CodebaseIntelligence.Api.Endpoints;
 using CodebaseIntelligence.Application.Abstractions.Access;
 using CodebaseIntelligence.Infrastructure;
 using CodebaseIntelligence.Infrastructure.Access;
+using CodebaseIntelligence.Infrastructure.Persistence;
 using CodebaseIntelligence.Knowledge;
 using CodebaseIntelligence.Mcp;
 using CodebaseIntelligence.Retrieval;
@@ -62,6 +63,8 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOIN
 }
 
 var app = builder.Build();
+
+await app.Services.MigrateOnStartupAsync(app.Configuration, app.Lifetime.ApplicationStopping);
 
 app.UseAuthentication();
 app.UseAuthorization();

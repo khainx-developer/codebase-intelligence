@@ -1,23 +1,61 @@
+a {
+  color: #7db2ff;
+}
+
 :root {
+  color-scheme: dark;
   font-family: system-ui, sans-serif;
-  color: #1d1f23;
-  background: #f5f6f8;
+  color: #e6e8ec;
+  background: #14161a;
 }
 
 body {
   margin: 0;
 }
 
-.layout {
+.admin-shell {
   display: grid;
-  grid-template-columns: 280px 1fr;
+  grid-template-columns: 220px 1fr;
   min-height: 100vh;
 }
 
+.signin {
+  max-width: 380px;
+  margin: 15vh auto 0;
+}
+
+.side-link {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: #e6e8ec;
+  border-color: transparent;
+  margin: 0 0 4px;
+}
+
+.side-link.active {
+  background: #2a3042;
+  border-color: #3b82f6;
+}
+
+.sign-out {
+  margin-top: 24px;
+}
+
+.page-title,
+.page-header h2 {
+  margin: 0 0 12px;
+}
+
+.page-header {
+  margin-bottom: 12px;
+}
+
 aside {
-  background: #ffffff;
+  background: #1c1f26;
   padding: 16px;
-  border-right: 1px solid #d8dbe0;
+  border-right: 1px solid #2e333d;
 }
 
 aside h1 {
@@ -38,8 +76,8 @@ nav {
 
 .panel,
 section {
-  background: #ffffff;
-  border: 1px solid #d8dbe0;
+  background: #1c1f26;
+  border: 1px solid #2e333d;
   border-radius: 6px;
   padding: 12px 16px;
   margin-bottom: 16px;
@@ -58,16 +96,18 @@ section {
 
 input,
 select {
+  background: #14161a;
+  color: #e6e8ec;
   padding: 6px 8px;
-  border: 1px solid #aeb4bd;
+  border: 1px solid #434a57;
   border-radius: 4px;
   min-width: 220px;
 }
 
 button {
   padding: 6px 12px;
-  border: 1px solid #1f5fbf;
-  background: #1f5fbf;
+  border: 1px solid #3b82f6;
+  background: #3b82f6;
   color: #ffffff;
   border-radius: 4px;
   cursor: pointer;
@@ -80,25 +120,26 @@ button:disabled {
 }
 
 button.secondary {
-  background: #ffffff;
-  color: #1f5fbf;
+  background: transparent;
+  color: #3b82f6;
 }
 
 button.danger {
-  background: #b42318;
-  border-color: #b42318;
+  color: #ffffff;
+  background: #e5534b;
+  border-color: #e5534b;
 }
 
 button.tab {
-  background: #ffffff;
-  color: #1d1f23;
-  border-color: #aeb4bd;
+  background: transparent;
+  color: #e6e8ec;
+  border-color: #434a57;
 }
 
 button.tab.active {
-  background: #1f5fbf;
+  background: #3b82f6;
   color: #ffffff;
-  border-color: #1f5fbf;
+  border-color: #3b82f6;
 }
 
 .row {
@@ -109,24 +150,24 @@ button.tab.active {
 }
 
 .hint {
-  color: #5a606b;
+  color: #9aa3b2;
   font-size: 13px;
 }
 
 .error {
-  color: #b42318;
+  color: #e5534b;
   font-weight: 600;
 }
 
 .warning {
-  background: #fff7e0;
-  border: 1px solid #e0b64c;
+  background: #3a3118;
+  border: 1px solid #8a6d1c;
   border-radius: 4px;
   padding: 8px 12px;
 }
 
 .secret-once {
-  border: 2px solid #b42318;
+  border: 2px solid #e5534b;
   border-radius: 6px;
   padding: 12px;
   margin-top: 12px;
@@ -137,7 +178,7 @@ button.tab.active {
   word-break: break-all;
   margin: 8px 0;
   padding: 8px;
-  background: #f5f6f8;
+  background: #14161a;
 }
 
 table {
@@ -149,7 +190,7 @@ table {
 th,
 td {
   text-align: left;
-  border-bottom: 1px solid #e6e8eb;
+  border-bottom: 1px solid #2a2e37;
   padding: 6px 8px;
   vertical-align: top;
   font-size: 14px;
@@ -171,7 +212,7 @@ dd {
 
 pre {
   white-space: pre-wrap;
-  background: #f5f6f8;
+  background: #14161a;
   padding: 8px;
   font-size: 13px;
 }

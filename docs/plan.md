@@ -142,6 +142,8 @@ Goal: empty but correct skeleton that builds, tests, and runs Postgres locally.
   - [x] Worker starts in Development: knowledge worker resolves its scoped store per poll; `Git:WorkRoot` set in Worker config (verified by a live start)
   - [x] Knowledge indexing reads raw file content from the artifact store, keyed by the new `files.ArtifactSha256` written at ingestion (ADR 0032). Repositories ingested before this change need a re-ingest of the same commit to backfill content. The test-only git blob shim is removed; the knowledge tests run the real path
 
+  - [ ] Admin shell redesign (GAP-3): sign-in with the admin secret only (`GET /workspaces`, 200 signed in, 401 "Admin secret is not valid."), dark sidebar shell, workspace list with cursor paging and search within the loaded page, workspace page with Overview, Projects, Ingestion, API keys and Explorer tabs; the workspace key is created in API keys and held in memory, and no screen asks for a pasted ID. Built; `npm run build` and Vitest pass. Not walked through in the browser, and sign-in with the real admin secret was not exercised.
+  - [x] `GET /workspaces` (GAP-3): admin only, cursor paging (default 50, max 200, newest first by CreatedAt then Id), 400 for a bad cursor or limit, 401 without a key, 404 for a workspace key like the other admin routes (integration tests in `WorkspaceListApiTests`)
   - [ ] Screens for FR-1 to FR-17 and SEC-1 to SEC-6 as one item: the items above are done, the two unticked items above are not
 - [x] UI backend gaps: `GET /workspaces/{id}/repositories` (GAP-1, service exists), ingestion job list endpoint (GAP-2)
 - [ ] Docs: keep this plan and ADRs current

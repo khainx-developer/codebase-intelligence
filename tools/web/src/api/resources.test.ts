@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ApiClient, RequestOptions } from "./client";
-import { listRepositoriesCall, listIngestionJobsCall, searchSymbolsCall, getDependenciesCall } from "./resources";
+import { listRepositoriesCall, listIngestionJobsCall, listWorkspacesCall, searchSymbolsCall, getDependenciesCall } from "./resources";
 
 function fakeClient() {
   const request = vi.fn(async (_path: string, _options?: RequestOptions) => ({ items: [], nextCursor: null, truncated: false, warnings: [] }));
@@ -37,5 +37,13 @@ describe("typed API calls", () => {
     const { client, request } = fakeClient();
     await getDependenciesCall(client, "ws-1", "sym-1", { depth: 3 });
     expect(request.mock.calls[0]?.[1]?.query).toMatchObject({ depth: 3 });
+  });
+
+  it("lists workspaces from /workspaces and never asks for more than 200 (NFR-3)", async () => {
+    const { client, request } = fakeClient();
+    await listWorkspacesCall(client, { limit: 900, cursor: "c" });
+
+    expect(request.mock.calls[0]?.[0]).toBe("/workspaces");
+    expect(request.mock.calls[0]?.[1]?.query).toEqual({ limit: 200, cursor: "c" });
   });
 });

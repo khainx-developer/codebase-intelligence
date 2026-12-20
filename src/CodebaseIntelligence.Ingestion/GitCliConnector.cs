@@ -489,15 +489,11 @@ public sealed class GitCliConnector(IOptions<GitOptions> gitOptions) : IGitConne
                 throw new IngestionPermanentException("Failed to start git process.");
             }
 
-            if (input is not null)
-            {
-                await process.StandardInput.WriteAsync(input.AsMemory(), ct);
-                process.StandardInput.Close();
-            }
-
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
             linked.CancelAfter(options.ProcessTimeout);
 
+            // Drain stdout and stderr before writing stdin. A process such as `cat-file --batch` writes
+            // output while it reads input; writing everything first deadlocks once both pipes are full.
             var stdoutTask = binaryOutput
                 ? ReadAllBytesAsync(process.StandardOutput.BaseStream, linked.Token)
                 : null;
@@ -505,6 +501,12 @@ public sealed class GitCliConnector(IOptions<GitOptions> gitOptions) : IGitConne
 
             try
             {
+                if (input is not null)
+                {
+                    await process.StandardInput.WriteAsync(input.AsMemory(), linked.Token);
+                    process.StandardInput.Close();
+                }
+
                 await process.WaitForExitAsync(linked.Token);
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)

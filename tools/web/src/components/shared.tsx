@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { RepositorySummaryDto } from "../api/types";
+import { WORKSPACE_KEY_REQUIRED_MESSAGE } from "../lib/errors";
 import { idOf } from "../lib/ids";
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -93,5 +94,13 @@ export function RepoSelect({
         ))}
       </select>
     </Field>
+  );
+}
+
+export function NeedsKey({ title }: { title: string }) {
+  return (
+    <Section title={title}>
+      <p className="hint">{WORKSPACE_KEY_REQUIRED_MESSAGE}.</p>
+    </Section>
   );
 }

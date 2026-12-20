@@ -30,6 +30,11 @@ export function createWorkspaceCall(client: ApiClient, name: string): Promise<Wo
   return client.request<WorkspaceDto>("/workspaces", { method: "POST", body: { name } });
 }
 
+// Admin only. It is also the sign-in check: 200 means the admin secret is valid, 401 means it is not.
+export function listWorkspacesCall(client: ApiClient, paging?: PagingInput): Promise<Page<WorkspaceDto>> {
+  return client.request<Page<WorkspaceDto>>("/workspaces", { query: pageQuery(paging) });
+}
+
 export function getWorkspaceCall(client: ApiClient, workspaceId: string): Promise<WorkspaceDto> {
   return client.request<WorkspaceDto>(`/workspaces/${encodeURIComponent(workspaceId)}`);
 }

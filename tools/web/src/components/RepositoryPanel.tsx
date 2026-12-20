@@ -1,32 +1,31 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { ApiClient } from "../api/client";
-import { getRepositoryCall, listRepositoriesCall, registerRepositoryCall } from "../api/resources";
+import { createApiKeyCall, getRepositoryCall, listRepositoriesCall, registerRepositoryCall } from "../api/resources";
 import type { RepositoryDto, RepositorySummaryDto, Page } from "../api/types";
 import { messageForError } from "../lib/errors";
 import { idOf } from "../lib/ids";
 import { appendPage, clampLimit, hasMorePages } from "../lib/paging";
 import { requireText } from "../lib/validation";
-import { IngestionPanel } from "./IngestionPanel";
 import { ErrorText, Field, LimitSelect, LoadMore, Section, Warnings } from "./shared";
 
 export function RepositoryPanel({
   client,
+  adminClient,
   workspaceId,
   hasKey,
+  onUseKey,
 }: {
   client: ApiClient;
+  adminClient: ApiClient;
   workspaceId: string;
   hasKey: boolean;
+  onUseKey: (secret: string) => void;
 }) {
   const [listVersion, setListVersion] = useState(0);
   const ready = hasKey && workspaceId !== "";
   return (
     <>
-      {ready ? null : (
-        <Section title="Repositories">
-          <p className="hint">Enter a Workspace ID and a workspace key in the session panel.</p>
-        </Section>
-      )}
+      {ready ? null : <CreateKeyForProjects adminClient={adminClient} workspaceId={workspaceId} onUseKey={onUseKey} />}
       {ready ? (
         <RegisterForm
           client={client}
@@ -38,6 +37,48 @@ export function RepositoryPanel({
         <RepositoryList key={`${workspaceId}-${listVersion}`} client={client} workspaceId={workspaceId} />
       ) : null}
     </>
+  );
+}
+
+// Registering a project needs a workspace key, not the admin secret. The admin creates one here and uses it
+// for this session only; the secret is kept in memory like any other key.
+function CreateKeyForProjects({
+  adminClient,
+  workspaceId,
+  onUseKey,
+}: {
+  adminClient: ApiClient;
+  workspaceId: string;
+  onUseKey: (secret: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function create() {
+    setBusy(true);
+    setError(null);
+    try {
+      const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
+      const key = await createApiKeyCall(adminClient, workspaceId, `ui session ${stamp}`, null);
+      onUseKey(key.secret);
+    } catch (failure) {
+      setError(messageForError(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Section title="Projects">
+      <p className="hint">
+        Registering a project needs a workspace key. Create one for this session, and it will be used here
+        automatically. It appears in API keys, where you can revoke it.
+      </p>
+      <button type="button" disabled={busy} onClick={() => void create()}>
+        Create workspace key and continue
+      </button>
+      <ErrorText message={error} />
+    </Section>
   );
 }
 
@@ -117,7 +158,6 @@ function RepositoryList({ client, workspaceId }: { client: ApiClient; workspaceI
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [refreshVersion, setRefreshVersion] = useState(0);
 
   async function load(cursor: string | null) {
     setLoading(true);
@@ -136,8 +176,8 @@ function RepositoryList({ client, workspaceId }: { client: ApiClient; workspaceI
   useEffect(() => {
     setRepos([]);
     void load(null);
-    // Reload the first page when the page size changes or a finished job may have changed the last indexed commit.
-  }, [limit, refreshVersion]);
+    // Reload the first page when the page size changes.
+  }, [limit]);
 
   return (
     <>
@@ -177,7 +217,6 @@ function RepositoryList({ client, workspaceId }: { client: ApiClient; workspaceI
           client={client}
           workspaceId={workspaceId}
           repositoryId={selectedId}
-          onChanged={() => setRefreshVersion((version) => version + 1)}
         />
       ) : null}
     </>
@@ -188,16 +227,13 @@ function RepositoryDetail({
   client,
   workspaceId,
   repositoryId,
-  onChanged,
 }: {
   client: ApiClient;
   workspaceId: string;
   repositoryId: string;
-  onChanged: () => void;
 }) {
   const [repo, setRepo] = useState<RepositoryDto | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -217,13 +253,7 @@ function RepositoryDetail({
     return () => {
       cancelled = true;
     };
-  }, [client, workspaceId, repositoryId, version]);
-
-  // A finished ingestion job can change the last indexed commit, so reload here and in the list.
-  function reloadAfterJob() {
-    setVersion((current) => current + 1);
-    onChanged();
-  }
+  }, [client, workspaceId, repositoryId]);
 
   return (
     <>
@@ -246,12 +276,6 @@ function RepositoryDetail({
         ) : null}
         <ErrorText message={error} />
       </Section>
-      <IngestionPanel
-        client={client}
-        workspaceId={workspaceId}
-        repositoryId={repositoryId}
-        onJobFinished={reloadAfterJob}
-      />
     </>
   );
 }
