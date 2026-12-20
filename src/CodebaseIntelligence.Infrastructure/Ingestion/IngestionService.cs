@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using CodebaseIntelligence.Application.Abstractions.Query;
 using CodebaseIntelligence.Application.Abstractions.Registration;
 using CodebaseIntelligence.Domain.Common;
 using CodebaseIntelligence.Domain.Knowledge;
@@ -84,6 +85,80 @@ internal sealed partial class IngestionService(AppDbContext db, TimeProvider tim
         return entity is null
             ? new(ServiceOutcome.NotFound, null, null)
             : new(ServiceOutcome.Ok, ToDto(entity), null);
+    }
+
+    public async Task<ServiceResult<Page<IngestionJobDto>>> ListJobsAsync(
+        WorkspaceId workspace,
+        RepositoryId repository,
+        PageRequest page,
+        CancellationToken ct)
+    {
+        var repoExists = await db.Repositories.AsNoTracking()
+            .AnyAsync(r => r.Id == repository && r.WorkspaceId == workspace, ct);
+        if (!repoExists)
+        {
+            return new(ServiceOutcome.NotFound, null, null);
+        }
+
+        var (limit, warnings) = PageLimitHelper.Resolve(page.Limit);
+        if (limit < 1)
+        {
+            return new(ServiceOutcome.Invalid, null, "limit must be at least 1.");
+        }
+
+        var fingerprint = $"ingestion-jobs:{repository.Value:N}";
+        DateTimeOffset? anchorCreatedAt = null;
+        Guid? afterId = null;
+        if (page.Cursor is not null)
+        {
+            if (!PageCursor.TryDecode(page.Cursor, fingerprint, out var payload) || payload.EntityId is not { } cursorId)
+            {
+                return new(ServiceOutcome.Invalid, null, "cursor is not valid for this list.");
+            }
+
+            anchorCreatedAt = await db.IngestionJobs.AsNoTracking()
+                .Where(j => j.Id == new IngestionJobId(cursorId)
+                            && j.WorkspaceId == workspace
+                            && j.RepositoryId == repository)
+                .Select(j => (DateTimeOffset?)j.CreatedAt)
+                .SingleOrDefaultAsync(ct);
+            if (anchorCreatedAt is null)
+            {
+                return new(ServiceOutcome.Invalid, null, "cursor is not valid for this list.");
+            }
+
+            afterId = cursorId;
+        }
+
+        // Keyset order is decided in SQL: EF cannot translate the strongly typed id's Value for ordering, and
+        // both the ordering and the seek must use the same Postgres uuid ordering.
+        var orderedIds = await db.Database
+            .SqlQuery<Guid>(
+                $"""
+                 SELECT "Id" AS "Value"
+                 FROM ingestion_jobs
+                 WHERE "WorkspaceId" = {workspace.Value}
+                   AND "RepositoryId" = {repository.Value}
+                   AND (CAST({anchorCreatedAt} AS timestamptz) IS NULL
+                        OR "CreatedAt" < CAST({anchorCreatedAt} AS timestamptz)
+                        OR ("CreatedAt" = CAST({anchorCreatedAt} AS timestamptz) AND "Id" < CAST({afterId} AS uuid)))
+                 ORDER BY "CreatedAt" DESC, "Id" DESC
+                 LIMIT {limit + 1}
+                 """)
+            .ToListAsync(ct);
+
+        var hasMore = orderedIds.Count > limit;
+        var pageIds = orderedIds.Take(limit).Select(id => new IngestionJobId(id)).ToList();
+        var rows = await db.IngestionJobs.AsNoTracking()
+            .Where(j => pageIds.Contains(j.Id) && j.WorkspaceId == workspace && j.RepositoryId == repository)
+            .ToListAsync(ct);
+        var byId = rows.ToDictionary(j => j.Id);
+        var items = pageIds.Where(byId.ContainsKey).Select(id => ToDto(byId[id])).ToList();
+
+        var nextCursor = hasMore
+            ? PageCursor.Encode(new CursorPayload(null, null, null, null, pageIds[^1].Value), fingerprint)
+            : null;
+        return new(ServiceOutcome.Ok, new Page<IngestionJobDto>(items, nextCursor, false, warnings), null);
     }
 
     private Task<IngestionJob?> FindActiveJobAsync(WorkspaceId workspace, RepositoryId repository, CancellationToken ct) =>

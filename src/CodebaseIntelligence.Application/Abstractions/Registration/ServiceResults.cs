@@ -73,4 +73,10 @@ public interface IIngestionService
         RepositoryId repository,
         IngestionJobId job,
         CancellationToken ct);
+
+    Task<ServiceResult<Page<IngestionJobDto>>> ListJobsAsync(
+        WorkspaceId workspace,
+        RepositoryId repository,
+        PageRequest page,
+        CancellationToken ct);
 }

@@ -13,6 +13,7 @@ public static class RegistrationEndpoints
 
         var workspace = app.MapGroup("").RequireAuthorization(Auth.ApiKeyAuth.WorkspacePolicy);
         workspace.MapPost("/workspaces/{workspaceId:guid}/repositories", RegisterRepository);
+        workspace.MapGet("/workspaces/{workspaceId:guid}/repositories", ListRepositories);
         workspace.MapGet("/workspaces/{workspaceId:guid}/repositories/{id:guid}", GetRepository);
 
         return app;
@@ -53,6 +54,20 @@ public static class RegistrationEndpoints
             createdLocation: result.Outcome == ServiceOutcome.Created
                 ? $"/workspaces/{workspaceId}/repositories/{result.Value!.Id.Value}"
                 : null);
+    }
+
+    private static async Task<IResult> ListRepositories(
+        Guid workspaceId,
+        IRepositoryService repositories,
+        CancellationToken ct)
+    {
+        var result = await repositories.ListAsync(new WorkspaceId(workspaceId), ct);
+        return result.Outcome switch
+        {
+            ServiceOutcome.Ok => Results.Ok(result.Value),
+            ServiceOutcome.NotFound => Results.NotFound(),
+            _ => Results.StatusCode(500),
+        };
     }
 
     private static async Task<IResult> GetRepository(
