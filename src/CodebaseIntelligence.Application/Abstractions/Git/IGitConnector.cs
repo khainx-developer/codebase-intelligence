@@ -2,7 +2,7 @@ using CodebaseIntelligence.Domain.Common;
 
 namespace CodebaseIntelligence.Application.Abstractions.Git;
 
-public sealed record GitTreeEntry(string Path, string BlobSha, long SizeBytes);
+public sealed record GitTreeEntry(string Path, string BlobSha, long SizeBytes, string? ArtifactSha256 = null);
 
 public sealed record GitExcludedEntry(string Path, string Reason);
 

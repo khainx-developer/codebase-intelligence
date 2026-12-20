@@ -15,14 +15,14 @@ public sealed record ChunkableSymbol(
     string CommitSha,
     int StartLine,
     int EndLine,
-    string FileContentHash,
+    string? ArtifactSha256,
     SourceLanguage Language = SourceLanguage.Unknown);
 
 public sealed record ChunkableFile(
     FileId Id,
     string Path,
     string CommitSha,
-    string ContentHash,
+    string? ArtifactSha256,
     SourceLanguage Language);
 
 public sealed record ChunkEmbeddingWrite(

@@ -3,6 +3,7 @@ using CodebaseIntelligence.Analysis.TypeScript;
 using CodebaseIntelligence.Connectors.Documents;
 using CodebaseIntelligence.Connectors.Jira;
 using CodebaseIntelligence.Infrastructure;
+using CodebaseIntelligence.Infrastructure.Persistence;
 using CodebaseIntelligence.Ingestion;
 using CodebaseIntelligence.Knowledge;
 using CodebaseIntelligence.Worker;
@@ -20,4 +21,5 @@ builder.Services.AddHostedService<KnowledgeIndexWorker>();
 builder.Services.AddHostedService<JiraSyncWorker>();
 
 var host = builder.Build();
+await host.Services.MigrateOnStartupAsync(builder.Configuration, host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping);
 host.Run();

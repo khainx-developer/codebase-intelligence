@@ -220,7 +220,8 @@ internal sealed class IngestionStore(AppDbContext db, TimeProvider time, ILogger
                         continue;
                     }
 
-                    if (current.ContentHash == entry.BlobSha)
+                    // A row without stored content (ArtifactSha256 null) is re-written even when the blob is unchanged.
+                    if (current.ContentHash == entry.BlobSha && current.ArtifactSha256 == entry.ArtifactSha256)
                     {
                         continue;
                     }
@@ -286,6 +287,19 @@ internal sealed class IngestionStore(AppDbContext db, TimeProvider time, ILogger
 
     public async Task<bool> NeedsAnalysisAsync(ClaimedJob job, CancellationToken ct)
     {
+        // Rows ingested before content was stored need a write pass even when no analysis is due.
+        var missingContent = await db.Files.IgnoreQueryFilters().AsNoTracking()
+            .AnyAsync(
+                f => f.WorkspaceId == job.WorkspaceId
+                     && f.RepositoryId == job.RepositoryId
+                     && f.ValidToVersion == null
+                     && f.ArtifactSha256 == null,
+                ct);
+        if (missingContent)
+        {
+            return true;
+        }
+
         var hasAnalyzable = await db.Files.IgnoreQueryFilters().AsNoTracking()
             .AnyAsync(
                 f => f.WorkspaceId == job.WorkspaceId
@@ -574,6 +588,7 @@ internal sealed class IngestionStore(AppDbContext db, TimeProvider time, ILogger
             Path = entry.Path,
             Language = SourceLanguageResolver.FromPath(entry.Path),
             ContentHash = entry.BlobSha,
+            ArtifactSha256 = entry.ArtifactSha256,
             SizeBytes = entry.SizeBytes,
             CommitSha = job.TargetCommitSha,
             ValidFromVersion = version.Number,

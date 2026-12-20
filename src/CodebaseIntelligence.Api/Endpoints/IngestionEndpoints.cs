@@ -1,3 +1,4 @@
+using CodebaseIntelligence.Application.Abstractions.Query;
 using CodebaseIntelligence.Application.Abstractions.Registration;
 using CodebaseIntelligence.Domain.Common;
 
@@ -16,6 +17,9 @@ public static class IngestionEndpoints
         group.MapGet(
             "/workspaces/{workspaceId:guid}/repositories/{repositoryId:guid}/ingestions/{jobId:guid}",
             GetIngestionJob);
+        group.MapGet(
+            "/workspaces/{workspaceId:guid}/repositories/{repositoryId:guid}/ingestions",
+            ListIngestionJobs);
         return app;
     }
 
@@ -49,6 +53,29 @@ public static class IngestionEndpoints
             ct);
 
         return MapJob(workspaceId, repositoryId, result);
+    }
+
+    private static async Task<IResult> ListIngestionJobs(
+        Guid workspaceId,
+        Guid repositoryId,
+        int? limit,
+        string? cursor,
+        IIngestionService ingestion,
+        CancellationToken ct)
+    {
+        var result = await ingestion.ListJobsAsync(
+            new WorkspaceId(workspaceId),
+            new RepositoryId(repositoryId),
+            new PageRequest(limit, cursor),
+            ct);
+
+        return result.Outcome switch
+        {
+            ServiceOutcome.Ok => Results.Ok(result.Value),
+            ServiceOutcome.NotFound => Results.NotFound(),
+            ServiceOutcome.Invalid => Results.BadRequest(new { error = result.Error }),
+            _ => Results.StatusCode(500),
+        };
     }
 
     private static IResult MapJob(

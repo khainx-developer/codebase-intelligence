@@ -8,7 +8,6 @@ namespace CodebaseIntelligence.Worker;
 
 internal sealed class KnowledgeIndexWorker(
     IServiceScopeFactory scopes,
-    IKnowledgeIndexStore store,
     TimeProvider time,
     ILogger<KnowledgeIndexWorker> logger) : BackgroundService
 {
@@ -18,6 +17,8 @@ internal sealed class KnowledgeIndexWorker(
         {
             try
             {
+                await using var pollScope = scopes.CreateAsyncScope();
+                var store = pollScope.ServiceProvider.GetRequiredService<IKnowledgeIndexStore>();
                 var repos = await store.FindRepositoriesNeedingIndexAsync(stoppingToken);
                 foreach (var repo in repos)
                 {

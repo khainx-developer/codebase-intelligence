@@ -49,7 +49,7 @@ internal sealed class KnowledgeIndexStore(AppDbContext db, TimeProvider time) : 
             r.s.Evidence.CommitSha,
             r.s.Evidence.StartLine,
             r.s.Evidence.EndLine,
-            r.f.ContentHash,
+            r.f.ArtifactSha256,
             r.f.Language)).ToList();
     }
 
@@ -60,7 +60,7 @@ internal sealed class KnowledgeIndexStore(AppDbContext db, TimeProvider time) : 
                         && f.Language == SourceLanguage.Markdown
                         && f.ValidFromVersion <= publishedVersion
                         && (f.ValidToVersion == null || f.ValidToVersion > publishedVersion))
-            .Select(f => new ChunkableFile(f.Id, f.Path, f.CommitSha, f.ContentHash, f.Language))
+            .Select(f => new ChunkableFile(f.Id, f.Path, f.CommitSha, f.ArtifactSha256, f.Language))
             .ToListAsync(ct);
         return files;
     }

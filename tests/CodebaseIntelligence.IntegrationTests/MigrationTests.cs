@@ -36,18 +36,6 @@ public sealed class MigrationTests : IAsyncLifetime
             CreatedAt = DateTimeOffset.UtcNow,
         };
         var fileId = FileId.For(repo.Id, "src/Legacy.cs", 1);
-        var file = new SourceFile
-        {
-            Id = fileId,
-            WorkspaceId = workspace.Id,
-            RepositoryId = repo.Id,
-            Path = "src/Legacy.cs",
-            Language = SourceLanguage.CSharp,
-            ContentHash = new string('c', 64),
-            SizeBytes = 3,
-            CommitSha = new string('d', 40),
-            ValidFromVersion = 1,
-        };
         var jobId = IngestionJobId.New();
         var jobCreatedAt = DateTimeOffset.UtcNow;
 
@@ -55,8 +43,16 @@ public sealed class MigrationTests : IAsyncLifetime
         {
             var migrator = db.Database.GetService<IMigrator>();
             await migrator.MigrateAsync("InitialKnowledgeModel", Ct);
-            db.AddRange(workspace, repo, file);
+            db.AddRange(workspace, repo);
             await db.SaveChangesAsync(Ct);
+
+            // Written as SQL: the file entity now maps ArtifactSha256, which this legacy schema does not have.
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                 INSERT INTO files ("Id", "WorkspaceId", "RepositoryId", "Path", "Language", "ContentHash", "SizeBytes", "CommitSha", "ValidFromVersion")
+                 VALUES ({fileId.Value}, {workspace.Id.Value}, {repo.Id.Value}, 'src/Legacy.cs', 'CSharp', {new string('c', 64)}, 3, {new string('d', 40)}, 1)
+                 """,
+                Ct);
 
             await db.Database.ExecuteSqlInterpolatedAsync(
                 $"""

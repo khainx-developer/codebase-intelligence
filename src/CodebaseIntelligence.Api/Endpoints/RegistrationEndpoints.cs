@@ -1,3 +1,4 @@
+using CodebaseIntelligence.Application.Abstractions.Query;
 using CodebaseIntelligence.Application.Abstractions.Registration;
 using CodebaseIntelligence.Domain.Common;
 namespace CodebaseIntelligence.Api.Endpoints;
@@ -9,10 +10,12 @@ public static class RegistrationEndpoints
     {
         var admin = app.MapGroup("").RequireAuthorization(Auth.ApiKeyAuth.AdminPolicy);
         admin.MapPost("/workspaces", CreateWorkspace);
+        admin.MapGet("/workspaces", ListWorkspaces);
         admin.MapGet("/workspaces/{workspaceId:guid}", GetWorkspace);
 
         var workspace = app.MapGroup("").RequireAuthorization(Auth.ApiKeyAuth.WorkspacePolicy);
         workspace.MapPost("/workspaces/{workspaceId:guid}/repositories", RegisterRepository);
+        workspace.MapGet("/workspaces/{workspaceId:guid}/repositories", ListRepositories);
         workspace.MapGet("/workspaces/{workspaceId:guid}/repositories/{id:guid}", GetRepository);
 
         return app;
@@ -27,6 +30,21 @@ public static class RegistrationEndpoints
         return MapWorkspace(result, createdLocation: result.Outcome == ServiceOutcome.Created
             ? $"/workspaces/{result.Value!.Id.Value}"
             : null);
+    }
+
+    private static async Task<IResult> ListWorkspaces(
+        int? limit,
+        string? cursor,
+        IWorkspaceService workspaces,
+        CancellationToken ct)
+    {
+        var result = await workspaces.ListAsync(new PageRequest(limit, cursor), ct);
+        return result.Outcome switch
+        {
+            ServiceOutcome.Ok => Results.Ok(result.Value),
+            ServiceOutcome.Invalid => Results.BadRequest(new { error = result.Error }),
+            _ => Results.StatusCode(500),
+        };
     }
 
     private static async Task<IResult> GetWorkspace(Guid workspaceId, IWorkspaceService workspaces, CancellationToken ct)
@@ -53,6 +71,20 @@ public static class RegistrationEndpoints
             createdLocation: result.Outcome == ServiceOutcome.Created
                 ? $"/workspaces/{workspaceId}/repositories/{result.Value!.Id.Value}"
                 : null);
+    }
+
+    private static async Task<IResult> ListRepositories(
+        Guid workspaceId,
+        IRepositoryService repositories,
+        CancellationToken ct)
+    {
+        var result = await repositories.ListAsync(new WorkspaceId(workspaceId), ct);
+        return result.Outcome switch
+        {
+            ServiceOutcome.Ok => Results.Ok(result.Value),
+            ServiceOutcome.NotFound => Results.NotFound(),
+            _ => Results.StatusCode(500),
+        };
     }
 
     private static async Task<IResult> GetRepository(

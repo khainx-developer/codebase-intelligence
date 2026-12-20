@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <UserSecretsId>codebase-intelligence-worker</UserSecretsId>
+    <!-- Local git checkouts (GitOptions.WorkRoot) live under data/ and hold analyzed repositories' source files. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);data/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>

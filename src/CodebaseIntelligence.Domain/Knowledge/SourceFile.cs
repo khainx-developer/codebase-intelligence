@@ -13,6 +13,9 @@ public sealed class SourceFile
     public required string Path { get; set; }
     public SourceLanguage Language { get; set; }
     public required string ContentHash { get; set; }
+
+    /// <summary>SHA-256 of the raw content stored in the artifact store. Null for rows ingested before content was stored.</summary>
+    public string? ArtifactSha256 { get; set; }
     public long SizeBytes { get; set; }
     public required string CommitSha { get; set; }
 

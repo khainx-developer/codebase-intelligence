@@ -44,6 +44,8 @@ public interface IWorkspaceService
     Task<ServiceResult<WorkspaceDto>> CreateAsync(string name, CancellationToken ct);
 
     Task<ServiceResult<WorkspaceDto>> GetAsync(WorkspaceId id, CancellationToken ct);
+
+    Task<ServiceResult<Page<WorkspaceDto>>> ListAsync(PageRequest page, CancellationToken ct);
 }
 
 public interface IRepositoryService
@@ -72,5 +74,11 @@ public interface IIngestionService
         WorkspaceId workspace,
         RepositoryId repository,
         IngestionJobId job,
+        CancellationToken ct);
+
+    Task<ServiceResult<Page<IngestionJobDto>>> ListJobsAsync(
+        WorkspaceId workspace,
+        RepositoryId repository,
+        PageRequest page,
         CancellationToken ct);
 }
