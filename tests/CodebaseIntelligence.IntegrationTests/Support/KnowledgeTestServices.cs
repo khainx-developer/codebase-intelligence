@@ -64,10 +64,6 @@ internal sealed record KnowledgeTestServices(
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddInfrastructure(config);
-        RemoveServices(services, typeof(IArtifactStore), typeof(LocalFileArtifactStore));
-        services.AddSingleton<LocalFileArtifactStore>();
-        services.AddSingleton<IArtifactStore>(sp =>
-            new GitBlobArtifactStore(sp.GetRequiredService<LocalFileArtifactStore>(), fixturePath));
         services.AddDotNetAnalysis();
         services.AddTypeScriptAnalysis(config);
         services.AddIngestion(config);

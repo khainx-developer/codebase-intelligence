@@ -138,7 +138,10 @@ Goal: empty but correct skeleton that builds, tests, and runs Postgres locally.
   - [x] 401 and 404 show different messages (SEC-5; AC-6 pass in the browser)
   - [x] Explorer: symbol search (FR-12), file search (FR-13), symbol detail with evidence and origin (FR-14), dependencies at depth 1 to 3 with depth validated in the UI (FR-15), architecture with gaps (FR-16), knowledge context with facts, inferred items and gaps kept apart (FR-17). AC-7 pass for each view; the repository filter list asks for 200 at most (NFR-3)
   - [ ] Truncation warnings from the API shown on screen (AC-7 part): built, but the sample repository never produced a truncated result, so this was not exercised in the manual run
-  - [ ] Known gap: after an ingestion job finishes, the repository list and detail still show the old last indexed commit until the tab is reopened
+  - [x] After an ingestion job finishes, the repository list and detail reload the last indexed commit (fixed by build and tests only; not re-checked in the browser)
+  - [x] Worker starts in Development: knowledge worker resolves its scoped store per poll; `Git:WorkRoot` set in Worker config (verified by a live start)
+  - [x] Knowledge indexing reads raw file content from the artifact store, keyed by the new `files.ArtifactSha256` written at ingestion (ADR 0032). Repositories ingested before this change need a re-ingest of the same commit to backfill content. The test-only git blob shim is removed; the knowledge tests run the real path
+
   - [ ] Screens for FR-1 to FR-17 and SEC-1 to SEC-6 as one item: the items above are done, the two unticked items above are not
 - [x] UI backend gaps: `GET /workspaces/{id}/repositories` (GAP-1, service exists), ingestion job list endpoint (GAP-2)
 - [ ] Docs: keep this plan and ADRs current

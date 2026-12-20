@@ -1,4 +1,5 @@
 using CodebaseIntelligence.Analysis.Abstractions;
+using CodebaseIntelligence.Application.Abstractions;
 using CodebaseIntelligence.Application.Abstractions.Git;
 using CodebaseIntelligence.Application.Abstractions.Ingestion;
 using CodebaseIntelligence.Domain.Common;
@@ -11,6 +12,7 @@ namespace CodebaseIntelligence.Ingestion;
 public sealed class IngestionPipeline(
     IIngestionStore store,
     IGitConnector git,
+    IArtifactStore artifacts,
     IServiceProvider services,
     IOptions<IngestionOptions> options,
     TimeProvider time,
@@ -48,6 +50,7 @@ public sealed class IngestionPipeline(
             var presentPaths = listing.Included.Select(e => e.Path).ToHashSet(StringComparer.Ordinal);
 
             await store.SetPhaseAsync(job, IngestionPhase.Upserting, ct);
+            await using var checkout = await git.CheckoutAsync(job.RepositoryId, resolved, ct);
             var batch = new List<GitTreeEntry>(options.Value.BatchSize);
             foreach (var entry in listing.Included)
             {
@@ -57,7 +60,7 @@ public sealed class IngestionPipeline(
                     continue;
                 }
 
-                batch.Add(entry);
+                batch.Add(await StoreContentAsync(checkout.RootPath, entry, ct));
                 if (batch.Count >= options.Value.BatchSize)
                 {
                     await store.UpsertBatchAsync(job, version, batch, ct);
@@ -112,6 +115,23 @@ public sealed class IngestionPipeline(
                 await store.FailAsync(job, version, ex.Message, ct);
             }
         }
+    }
+
+    // Raw content goes to the artifact store so knowledge indexing can read it by SHA-256 (ADR 0032).
+    private async Task<GitTreeEntry> StoreContentAsync(string rootPath, GitTreeEntry entry, CancellationToken ct)
+    {
+        var root = Path.GetFullPath(rootPath);
+        var full = Path.GetFullPath(Path.Combine(root, entry.Path));
+        if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            || !File.Exists(full))
+        {
+            logger.LogWarning("File {Path} is not present in the commit checkout; its content was not stored", entry.Path);
+            return entry;
+        }
+
+        await using var stream = File.OpenRead(full);
+        var artifact = await artifacts.PutAsync(stream, ct);
+        return entry with { ArtifactSha256 = artifact.Sha256 };
     }
 
     private async Task<CodeExtractionResult> AnalyzeAsync(

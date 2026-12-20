@@ -59,6 +59,7 @@ internal sealed class SourceFileConfiguration : IEntityTypeConfiguration<SourceF
         b.Property(x => x.Id).ValueGeneratedNever();
         b.Property(x => x.Path).IsRequired();
         b.Property(x => x.ContentHash).IsRequired().HasMaxLength(64);
+        b.Property(x => x.ArtifactSha256).HasMaxLength(64);
         b.Property(x => x.CommitSha).IsRequired().HasMaxLength(64);
         b.HasOne<Repository>().WithMany().HasForeignKey(x => x.RepositoryId).OnDelete(DeleteBehavior.Cascade);
         b.HasIndex(x => new { x.RepositoryId, x.Path }, "UX_files_RepositoryId_Path_current")

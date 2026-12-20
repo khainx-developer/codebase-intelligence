@@ -27,10 +27,17 @@ internal sealed class KnowledgeIndexer(
         var files = await store.GetMarkdownFilesAsync(repo.RepositoryId, repo.PublishedVersion, ct);
         var pathToHash = symbols
             .GroupBy(s => s.Path, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => g.First().FileContentHash, StringComparer.Ordinal);
+            .ToDictionary(g => g.Key, g => g.First().ArtifactSha256, StringComparer.Ordinal);
         var fileLines = new Dictionary<string, string[]>(StringComparer.Ordinal);
         foreach (var (path, hash) in pathToHash)
         {
+            if (hash is null)
+            {
+                logger.LogWarning("Source content for {Path} was not stored; its symbols are indexed without lines", path);
+                fileLines[path] = [];
+                continue;
+            }
+
             await using var stream = await artifacts.OpenReadAsync(hash, ct);
             if (stream is null)
             {
@@ -56,7 +63,13 @@ internal sealed class KnowledgeIndexer(
 
         foreach (var file in files)
         {
-            await using var stream = await artifacts.OpenReadAsync(file.ContentHash, ct);
+            if (file.ArtifactSha256 is null)
+            {
+                logger.LogWarning("Content for markdown file {Path} was not stored; it is not indexed", file.Path);
+                continue;
+            }
+
+            await using var stream = await artifacts.OpenReadAsync(file.ArtifactSha256, ct);
             if (stream is null)
             {
                 continue;
