@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ApiClient } from "../api/client";
 import { enqueueIngestionCall, getIngestionJobCall, listIngestionJobsCall } from "../api/resources";
 import type { IngestionJobDto, Page } from "../api/types";
@@ -13,10 +13,12 @@ export function IngestionPanel({
   client,
   workspaceId,
   repositoryId,
+  onJobFinished,
 }: {
   client: ApiClient;
   workspaceId: string;
   repositoryId: string;
+  onJobFinished?: () => void;
 }) {
   const [commitSha, setCommitSha] = useState("");
   const [watchedId, setWatchedId] = useState<string | null>(null);
@@ -24,6 +26,9 @@ export function IngestionPanel({
   const [listVersion, setListVersion] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // A ref keeps the polling effect from restarting when the parent re-renders with a new callback.
+  const onJobFinishedRef = useRef(onJobFinished);
+  onJobFinishedRef.current = onJobFinished;
 
   // NFR-4: poll the watched job every 5 seconds until it reaches a terminal state.
   useEffect(() => {
@@ -45,6 +50,7 @@ export function IngestionPanel({
           timer = setTimeout(() => void tick(), POLL_INTERVAL_MS);
         } else {
           setListVersion((version) => version + 1);
+          onJobFinishedRef.current?.();
         }
       } catch (failure) {
         if (!cancelled) {

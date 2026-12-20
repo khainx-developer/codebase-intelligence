@@ -117,6 +117,7 @@ function RepositoryList({ client, workspaceId }: { client: ApiClient; workspaceI
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [refreshVersion, setRefreshVersion] = useState(0);
 
   async function load(cursor: string | null) {
     setLoading(true);
@@ -135,8 +136,8 @@ function RepositoryList({ client, workspaceId }: { client: ApiClient; workspaceI
   useEffect(() => {
     setRepos([]);
     void load(null);
-    // Reload the first page when the page size changes.
-  }, [limit]);
+    // Reload the first page when the page size changes or a finished job may have changed the last indexed commit.
+  }, [limit, refreshVersion]);
 
   return (
     <>
@@ -170,7 +171,15 @@ function RepositoryList({ client, workspaceId }: { client: ApiClient; workspaceI
         <LoadMore visible={hasMorePages(page)} loading={loading} onClick={() => void load(page?.nextCursor ?? null)} />
         <ErrorText message={error} />
       </Section>
-      {selectedId ? <RepositoryDetail key={selectedId} client={client} workspaceId={workspaceId} repositoryId={selectedId} /> : null}
+      {selectedId ? (
+        <RepositoryDetail
+          key={selectedId}
+          client={client}
+          workspaceId={workspaceId}
+          repositoryId={selectedId}
+          onChanged={() => setRefreshVersion((version) => version + 1)}
+        />
+      ) : null}
     </>
   );
 }
@@ -179,13 +188,16 @@ function RepositoryDetail({
   client,
   workspaceId,
   repositoryId,
+  onChanged,
 }: {
   client: ApiClient;
   workspaceId: string;
   repositoryId: string;
+  onChanged: () => void;
 }) {
   const [repo, setRepo] = useState<RepositoryDto | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -205,7 +217,13 @@ function RepositoryDetail({
     return () => {
       cancelled = true;
     };
-  }, [client, workspaceId, repositoryId]);
+  }, [client, workspaceId, repositoryId, version]);
+
+  // A finished ingestion job can change the last indexed commit, so reload here and in the list.
+  function reloadAfterJob() {
+    setVersion((current) => current + 1);
+    onChanged();
+  }
 
   return (
     <>
@@ -228,7 +246,12 @@ function RepositoryDetail({
         ) : null}
         <ErrorText message={error} />
       </Section>
-      <IngestionPanel client={client} workspaceId={workspaceId} repositoryId={repositoryId} />
+      <IngestionPanel
+        client={client}
+        workspaceId={workspaceId}
+        repositoryId={repositoryId}
+        onJobFinished={reloadAfterJob}
+      />
     </>
   );
 }
