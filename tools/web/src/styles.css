@@ -1,0 +1,177 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #1d1f23;
+  background: #f5f6f8;
+}
+
+body {
+  margin: 0;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  min-height: 100vh;
+}
+
+aside {
+  background: #ffffff;
+  padding: 16px;
+  border-right: 1px solid #d8dbe0;
+}
+
+aside h1 {
+  font-size: 18px;
+  margin-top: 0;
+}
+
+main {
+  padding: 16px 24px;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.panel,
+section {
+  background: #ffffff;
+  border: 1px solid #d8dbe0;
+  border-radius: 6px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+}
+
+.field {
+  display: block;
+  margin-bottom: 10px;
+}
+
+.field > span {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+
+input,
+select {
+  padding: 6px 8px;
+  border: 1px solid #aeb4bd;
+  border-radius: 4px;
+  min-width: 220px;
+}
+
+button {
+  padding: 6px 12px;
+  border: 1px solid #1f5fbf;
+  background: #1f5fbf;
+  color: #ffffff;
+  border-radius: 4px;
+  cursor: pointer;
+  margin-right: 6px;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+button.secondary {
+  background: #ffffff;
+  color: #1f5fbf;
+}
+
+button.danger {
+  background: #b42318;
+  border-color: #b42318;
+}
+
+button.tab {
+  background: #ffffff;
+  color: #1d1f23;
+  border-color: #aeb4bd;
+}
+
+button.tab.active {
+  background: #1f5fbf;
+  color: #ffffff;
+  border-color: #1f5fbf;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.hint {
+  color: #5a606b;
+  font-size: 13px;
+}
+
+.error {
+  color: #b42318;
+  font-weight: 600;
+}
+
+.warning {
+  background: #fff7e0;
+  border: 1px solid #e0b64c;
+  border-radius: 4px;
+  padding: 8px 12px;
+}
+
+.secret-once {
+  border: 2px solid #b42318;
+  border-radius: 6px;
+  padding: 12px;
+  margin-top: 12px;
+}
+
+.secret-once code {
+  display: block;
+  word-break: break-all;
+  margin: 8px 0;
+  padding: 8px;
+  background: #f5f6f8;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 8px 0;
+}
+
+th,
+td {
+  text-align: left;
+  border-bottom: 1px solid #e6e8eb;
+  padding: 6px 8px;
+  vertical-align: top;
+  font-size: 14px;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+}
+
+dt {
+  font-weight: 600;
+}
+
+dd {
+  margin: 0;
+}
+
+pre {
+  white-space: pre-wrap;
+  background: #f5f6f8;
+  padding: 8px;
+  font-size: 13px;
+}

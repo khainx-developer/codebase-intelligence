@@ -125,8 +125,22 @@ Goal: empty but correct skeleton that builds, tests, and runs Postgres locally.
 
 - [ ] Observability (OpenTelemetry tracing/metrics wired in Api; add Worker + custom metrics): ingestion, knowledge quality, and MCP metrics (architecture section 18)
 - [ ] Security: secret storage, redaction, exclusion rules, audit, retention policy
-- [ ] React + TypeScript knowledge explorer UI (after M2; not on the critical path). Repo management and explorer requirements: [requirements-repo-management-app.md](requirements-repo-management-app.md). Not started in code.
-- [ ] UI backend gaps: `GET /workspaces/{id}/repositories` (GAP-1, service exists), ingestion job list endpoint (GAP-2)
+- [ ] React + TypeScript knowledge explorer UI (after M2; not on the critical path). Repo management and explorer requirements: [requirements-repo-management-app.md](requirements-repo-management-app.md). Steps 1 to 3 built; AC-1 to AC-7 walked through in the browser on 2026-12-20 (see the screen items below).
+  - [x] Scaffold `tools/web` (Vite, React, TypeScript) with `npm run dev`, `build` (tsc then vite build) and `test` (vitest run)
+  - [x] Dev-server proxy: `/api/*` to `http://localhost:5088` with the `/api` prefix stripped (verified against a stub API on 5088)
+  - [x] API client (`src/api/client.ts`): Bearer header on every request, key supplied by the caller and kept in memory only (SEC-3), typed `ApiError` carrying the HTTP status for 401 vs 404 (SEC-5), base URL defaults to `/api`
+  - [x] Vitest unit test for the client (Bearer header, `/api` prefix, no localStorage write, 401 and 404 statuses differ)
+  - [x] Admin session: admin secret in React state only, never in browser storage (SEC-2); workspace key kept the same way (SEC-3 as implemented in the client module, not sessionStorage)
+  - [x] Workspace create and view (FR-1, FR-2; AC-1 pass in the browser)
+  - [x] Repositories: register with the API error text shown on refusal (FR-3), list sorted as the API returns it with cursor paging and a 50/100/200 page size (FR-4), detail with location (FR-5; AC-2 pass in the browser)
+  - [x] Ingestion: start at a full 40-character SHA (FR-6), poll every 5 seconds until Succeeded or Failed (FR-7, NFR-4; AC-3 pass in the browser), job list newest first with cursor paging (FR-8; AC-4 pass in the browser)
+  - [x] API keys: create with the secret shown once and a copy action (FR-9), list without secrets (FR-10), revoke after a confirmation step (FR-11; AC-5 pass in the browser)
+  - [x] 401 and 404 show different messages (SEC-5; AC-6 pass in the browser)
+  - [x] Explorer: symbol search (FR-12), file search (FR-13), symbol detail with evidence and origin (FR-14), dependencies at depth 1 to 3 with depth validated in the UI (FR-15), architecture with gaps (FR-16), knowledge context with facts, inferred items and gaps kept apart (FR-17). AC-7 pass for each view; the repository filter list asks for 200 at most (NFR-3)
+  - [ ] Truncation warnings from the API shown on screen (AC-7 part): built, but the sample repository never produced a truncated result, so this was not exercised in the manual run
+  - [ ] Known gap: after an ingestion job finishes, the repository list and detail still show the old last indexed commit until the tab is reopened
+  - [ ] Screens for FR-1 to FR-17 and SEC-1 to SEC-6 as one item: the items above are done, the two unticked items above are not
+- [x] UI backend gaps: `GET /workspaces/{id}/repositories` (GAP-1, service exists), ingestion job list endpoint (GAP-2)
 - [ ] Docs: keep this plan and ADRs current
 
 ## Risks to watch
