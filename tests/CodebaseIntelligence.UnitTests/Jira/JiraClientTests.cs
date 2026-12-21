@@ -47,7 +47,7 @@ public sealed class JiraClientTests
         var jira = new JiraHarness(handler);
 
         var keys = new List<string>();
-        await foreach (var issue in jira.Client.SearchAsync("project = \"PAY\"", Ct))
+        await foreach (var issue in jira.Client.SearchAsync(jira.Connection, JiraFixtures.FieldId, "project = \"PAY\"", Ct))
         {
             keys.Add(issue.GetProperty("key").GetString()!);
         }
@@ -94,7 +94,7 @@ public sealed class JiraClientTests
         var jira = new JiraHarness(handler);
 
         var count = 0;
-        await foreach (var _ in jira.Client.SearchAsync("project = \"PAY\"", Ct))
+        await foreach (var _ in jira.Client.SearchAsync(jira.Connection, JiraFixtures.FieldId, "project = \"PAY\"", Ct))
         {
             count++;
         }
@@ -121,7 +121,7 @@ public sealed class JiraClientTests
         });
         var jira = new JiraHarness(handler);
 
-        await foreach (var _ in jira.Client.SearchAsync("project = \"PAY\"", Ct))
+        await foreach (var _ in jira.Client.SearchAsync(jira.Connection, JiraFixtures.FieldId, "project = \"PAY\"", Ct))
         {
         }
 

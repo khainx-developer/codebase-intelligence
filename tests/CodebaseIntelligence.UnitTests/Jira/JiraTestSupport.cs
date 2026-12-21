@@ -5,7 +5,6 @@ using CodebaseIntelligence.Application.Abstractions.Jira;
 using CodebaseIntelligence.Connectors.Jira;
 using CodebaseIntelligence.Domain.Common;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace CodebaseIntelligence.UnitTests.Jira;
 
@@ -19,16 +18,7 @@ internal static class JiraFixtures
 
     public static JsonElement Json(string name) => JsonDocument.Parse(Read(name)).RootElement.Clone();
 
-    public static JiraOptions Options() => new()
-    {
-        Enabled = true,
-        SiteUrl = "https://example.atlassian.net",
-        Email = "a@b.c",
-        ApiToken = Token,
-        ProjectKeys = ["PAY"],
-        AcceptanceCriteriaFieldId = FieldId,
-        WorkspaceId = Guid.NewGuid().ToString(),
-    };
+    public static JiraConnection Connection() => new("https://example.atlassian.net", "a@b.c", Token);
 }
 
 internal sealed class CapturedLogs
@@ -83,13 +73,12 @@ internal sealed class FakeIssueStore : IIssueStore
 
 internal sealed class JiraHarness
 {
-    public JiraHarness(StubHandler handler, FakeIssueStore? store = null, JiraOptions? options = null)
+    public JiraHarness(StubHandler handler, FakeIssueStore? store = null, JiraConnection? connection = null)
     {
         Handler = handler;
         Store = store ?? new FakeIssueStore();
-        Options = options ?? JiraFixtures.Options();
-        var opts = Microsoft.Extensions.Options.Options.Create(Options);
-        Client = new JiraClient(new HttpClient(handler), opts, TimeProvider.System, new CapturingLogger<JiraClient>(Logs), (d, _) =>
+        Connection = connection ?? JiraFixtures.Connection();
+        Client = new JiraClient(new HttpClient(handler), TimeProvider.System, new CapturingLogger<JiraClient>(Logs), (d, _) =>
         {
             Delays.Add(d);
             return Task.CompletedTask;
@@ -98,18 +87,18 @@ internal sealed class JiraHarness
             Client,
             new IssueNormalizer(new CapturingLogger<IssueNormalizer>(Logs)),
             Store,
-            opts,
             TimeProvider.System,
             new CapturingLogger<JiraSyncService>(Logs));
     }
 
     public StubHandler Handler { get; }
     public FakeIssueStore Store { get; }
-    public JiraOptions Options { get; }
+    public JiraConnection Connection { get; }
     public CapturedLogs Logs { get; } = new();
     public List<TimeSpan> Delays { get; } = [];
     public JiraClient Client { get; }
     public JiraSyncService Service { get; }
 
-    public Task RunAsync() => Service.SyncProjectAsync(new WorkspaceId(Guid.NewGuid()), "PAY", TestContext.Current.CancellationToken);
+    public Task RunAsync() => Service.SyncProjectAsync(
+        new WorkspaceId(Guid.NewGuid()), "PAY", Connection, JiraFixtures.FieldId, TestContext.Current.CancellationToken);
 }

@@ -14,6 +14,8 @@ import type {
   SymbolDetailDto,
   SymbolDto,
   WorkspaceDto,
+  JiraSourceDto,
+  JiraSourceInput,
 } from "./types";
 
 // Every function here maps to one API route. Paths are relative to /api.
@@ -232,3 +234,33 @@ export function getKnowledgeContextCall(
   });
 }
 
+
+export function listJiraSourcesCall(client: ApiClient, workspaceId: string): Promise<JiraSourceDto[]> {
+  return client.request<JiraSourceDto[]>(`/workspaces/${encodeURIComponent(workspaceId)}/jira-sources`);
+}
+
+export function createJiraSourceCall(client: ApiClient, workspaceId: string, input: JiraSourceInput): Promise<JiraSourceDto> {
+  return client.request<JiraSourceDto>(`/workspaces/${encodeURIComponent(workspaceId)}/jira-sources`, {
+    method: "POST",
+    body: input,
+  });
+}
+
+export function updateJiraSourceCall(
+  client: ApiClient,
+  workspaceId: string,
+  sourceId: string,
+  input: JiraSourceInput,
+): Promise<JiraSourceDto> {
+  return client.request<JiraSourceDto>(
+    `/workspaces/${encodeURIComponent(workspaceId)}/jira-sources/${encodeURIComponent(sourceId)}`,
+    { method: "PUT", body: input },
+  );
+}
+
+export function deleteJiraSourceCall(client: ApiClient, workspaceId: string, sourceId: string): Promise<JiraSourceDto> {
+  return client.request<JiraSourceDto>(
+    `/workspaces/${encodeURIComponent(workspaceId)}/jira-sources/${encodeURIComponent(sourceId)}`,
+    { method: "DELETE" },
+  );
+}

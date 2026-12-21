@@ -10,7 +10,7 @@ public sealed class IssueNormalizerTests
     private readonly CapturedLogs _logs = new();
 
     private IssueSnapshot Normalize(JsonElement issue, JsonElement? extra = null) =>
-        new IssueNormalizer(new CapturingLogger<IssueNormalizer>(_logs)).Normalize(issue, JiraFixtures.Options(), extra);
+        new IssueNormalizer(new CapturingLogger<IssueNormalizer>(_logs)).Normalize(issue, "https://example.atlassian.net", JiraFixtures.FieldId, extra);
 
     private IssueSnapshot WithField(string fieldJson)
     {

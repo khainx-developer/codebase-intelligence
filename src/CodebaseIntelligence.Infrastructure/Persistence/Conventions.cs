@@ -17,6 +17,7 @@ internal sealed class ToolCallAuditIdConverter() : ValueConverter<ToolCallAuditI
 internal sealed class ChunkIdConverter() : ValueConverter<ChunkId, Guid>(v => v.Value, v => new ChunkId(v));
 internal sealed class InterpretationIdConverter() : ValueConverter<InterpretationId, Guid>(v => v.Value, v => new InterpretationId(v));
 internal sealed class IssueIdConverter() : ValueConverter<IssueId, Guid>(v => v.Value, v => new IssueId(v));
+internal sealed class JiraSourceIdConverter() : ValueConverter<JiraSourceId, Guid>(v => v.Value, v => new JiraSourceId(v));
 internal sealed class AcceptanceCriterionIdConverter() : ValueConverter<AcceptanceCriterionId, Guid>(v => v.Value, v => new AcceptanceCriterionId(v));
 internal sealed class IssueCommentIdConverter() : ValueConverter<IssueCommentId, Guid>(v => v.Value, v => new IssueCommentId(v));
 internal sealed class DocumentIdConverter() : ValueConverter<DocumentId, Guid>(v => v.Value, v => new DocumentId(v));
@@ -55,6 +56,7 @@ internal static class ConventionExtensions
         b.Properties<ChunkId>().HaveConversion<ChunkIdConverter>();
         b.Properties<InterpretationId>().HaveConversion<InterpretationIdConverter>();
         b.Properties<IssueId>().HaveConversion<IssueIdConverter>();
+        b.Properties<JiraSourceId>().HaveConversion<JiraSourceIdConverter>();
         b.Properties<AcceptanceCriterionId>().HaveConversion<AcceptanceCriterionIdConverter>();
         b.Properties<IssueCommentId>().HaveConversion<IssueCommentIdConverter>();
         b.Properties<DocumentId>().HaveConversion<DocumentIdConverter>();

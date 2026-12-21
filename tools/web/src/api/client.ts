@@ -22,7 +22,7 @@ export interface ApiClientOptions {
 export type QueryParams = Record<string, string | number | boolean | undefined>;
 
 export interface RequestOptions {
-  method?: "GET" | "POST" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
   query?: QueryParams;
   body?: unknown;
   signal?: AbortSignal;

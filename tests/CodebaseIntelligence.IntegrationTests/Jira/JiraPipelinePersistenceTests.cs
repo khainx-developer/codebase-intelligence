@@ -36,28 +36,18 @@ public sealed class JiraPipelinePersistenceTests(PostgresFixture postgres) : ICl
             await seed.SaveChangesAsync(Ct);
         }
 
-        var options = Options.Create(new JiraOptions
-        {
-            Enabled = true,
-            SiteUrl = "https://example.atlassian.net",
-            Email = "a@b.c",
-            ApiToken = Token,
-            ProjectKeys = ["PAY"],
-            AcceptanceCriteriaFieldId = "customfield_10042",
-            WorkspaceId = workspace.Id.ToString(),
-        });
+        var connection = new JiraConnection("https://example.atlassian.net", "a@b.c", Token);
 
         for (var run = 0; run < 2; run++)
         {
             await using var db = postgres.CreateContext();
             var service = new JiraSyncService(
-                new JiraClient(new HttpClient(new FixtureHandler()), options, TimeProvider.System, NullLogger<JiraClient>.Instance),
+                new JiraClient(new HttpClient(new FixtureHandler()), TimeProvider.System, NullLogger<JiraClient>.Instance),
                 new IssueNormalizer(NullLogger<IssueNormalizer>.Instance),
                 new IssueStore(db, TimeProvider.System),
-                options,
                 TimeProvider.System,
                 NullLogger<JiraSyncService>.Instance);
-            await service.SyncProjectAsync(workspace.Id, "PAY", Ct);
+            await service.SyncProjectAsync(workspace.Id, "PAY", connection, "customfield_10042", Ct);
         }
 
         await using var check = postgres.CreateContext();

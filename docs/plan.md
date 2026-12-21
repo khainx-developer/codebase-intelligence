@@ -94,6 +94,7 @@ Goal: empty but correct skeleton that builds, tests, and runs Postgres locally.
 ## M4 — Phase 3: Jira and documents
 
 - [x] Jira connector (auth mode per ADR), issues, epics, links, acceptance criteria, comments in scope ([ADR 0024](decisions/0024-jira-cloud-api-token-auth.md))
+- [x] Jira sources per project: admin API and UI to add, edit, disable and delete a source (site, account, project key, token). Tokens are kept in a local DPAPI-protected file, never in the database, logs or responses ([ADR 0035](decisions/0035-per-source-jira-credentials.md), which amends ADR 0024). Windows only; the UI screen is not yet walked through in a browser. Two sites sharing one project key in a workspace is not supported yet.
 - [x] Document connector: Markdown; section splitting, versions, hashes ([ADR 0025](decisions/0025-markdown-document-connector.md)). The file-symlink reparse-point test is skipped on machines without the symlink privilege (the directory-link rule is verified).
 - [ ] Document connector: Word and PDF
 - [x] Canonical entities: Issue, AcceptanceCriterion, Document, Section (Issue and AcceptanceCriterion done with the Jira connector; Document and Section done for M4 slice 2)

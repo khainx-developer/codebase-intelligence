@@ -8,7 +8,7 @@ namespace CodebaseIntelligence.Connectors.Jira;
 
 internal sealed partial class IssueNormalizer(ILogger<IssueNormalizer> logger)
 {
-    public IssueSnapshot Normalize(JsonElement issue, JiraOptions o, JsonElement? extraComments)
+    public IssueSnapshot Normalize(JsonElement issue, string siteUrl, string acceptanceCriteriaFieldId, JsonElement? extraComments)
     {
         var key = RequiredString(issue, "key");
         if (key.Length > JiraEvidence.MaxKeyLength)
@@ -42,9 +42,9 @@ internal sealed partial class IssueNormalizer(ILogger<IssueNormalizer> logger)
             Nested(fields, "status", "name") ?? "Unknown",
             Str(fields, "summary") ?? string.Empty,
             fields.TryGetProperty("description", out var d) ? AdfTextConverter.ToText(d) : string.Empty,
-            $"{o.SiteUrl.TrimEnd('/')}/browse/{key}",
+            $"{siteUrl.TrimEnd('/')}/browse/{key}",
             ParseJiraDate(RequiredString(fields, "updated")),
-            AcceptanceCriteria(key, fields, o.AcceptanceCriteriaFieldId),
+            AcceptanceCriteria(key, fields, acceptanceCriteriaFieldId),
             Comments(fields, extraComments),
             epicKey,
             parentKey,

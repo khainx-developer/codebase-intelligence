@@ -168,3 +168,11 @@ public readonly record struct SectionId(Guid Value)
 
     public override string ToString() => Value.ToString();
 }
+
+/// <summary>A configured Jira source (one site, one account, one project). Random: its secret is keyed by it.</summary>
+public readonly record struct JiraSourceId(Guid Value)
+{
+    public static JiraSourceId New() => new(Guid.CreateVersion7());
+
+    public override string ToString() => Value.ToString();
+}

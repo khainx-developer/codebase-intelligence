@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../api/client";
-import { WORKSPACE_KEY_REQUIRED_MESSAGE, messageForError } from "./errors";
+import { WORKSPACE_KEY_REQUIRED_MESSAGE, messageForAdminError, messageForError } from "./errors";
 
 describe("messageForError (SEC-5)", () => {
   it("gives a 401 and a 404 different messages", () => {
@@ -29,5 +29,17 @@ describe("messageForError (SEC-5)", () => {
 describe("workspace key hint", () => {
   it("points the admin to API keys", () => {
     expect(WORKSPACE_KEY_REQUIRED_MESSAGE).toBe("Create a workspace key in API keys to use this");
+  });
+});
+
+describe("messageForAdminError", () => {
+  it("asks for the admin secret on 401, not a workspace key", () => {
+    const message = messageForAdminError(new ApiError(401));
+    expect(message).toContain("admin secret");
+    expect(message).not.toContain("workspace");
+  });
+
+  it("falls back to the general message for other statuses", () => {
+    expect(messageForAdminError(new ApiError(404))).toBe(messageForError(new ApiError(404)));
   });
 });

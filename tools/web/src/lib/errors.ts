@@ -23,3 +23,11 @@ export function messageForError(error: unknown): string {
 
 // Shown by every screen that calls a workspace route, which an admin secret cannot (the admin creates a key first).
 export const WORKSPACE_KEY_REQUIRED_MESSAGE = "Create a workspace key in API keys to use this";
+
+// Admin routes (SEC-1) are refused with the admin secret in mind, not a workspace key.
+export function messageForAdminError(error: unknown): string {
+  if (error instanceof ApiError && error.status === 401) {
+    return "The admin secret is missing or not valid. Sign in again with the admin secret.";
+  }
+  return messageForError(error);
+}

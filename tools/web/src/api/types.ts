@@ -185,3 +185,26 @@ export interface KnowledgeContextResult {
   truncated: boolean;
   estimatedTokens: number;
 }
+
+/** A Jira source as the API shows it. The token is never returned; tokenSet says only whether one is stored (ADR 0035). */
+export interface JiraSourceDto {
+  id: ApiId;
+  workspaceId: ApiId;
+  siteUrl: string;
+  email: string;
+  projectKey: string;
+  acceptanceCriteriaFieldId: string;
+  enabled: boolean;
+  tokenSet: boolean;
+  updatedAt: string;
+}
+
+/** apiToken is required on create. On update, leave it empty to keep the stored token. */
+export interface JiraSourceInput {
+  siteUrl: string;
+  email: string;
+  projectKey: string;
+  acceptanceCriteriaFieldId: string;
+  enabled: boolean;
+  apiToken?: string;
+}
