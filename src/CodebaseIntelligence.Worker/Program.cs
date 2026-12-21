@@ -14,7 +14,7 @@ builder.Services.AddKnowledge(builder.Configuration);
 builder.Services.AddDotNetAnalysis();
 builder.Services.AddTypeScriptAnalysis(builder.Configuration);
 builder.Services.AddIngestion(builder.Configuration);
-builder.Services.AddJiraConnector(builder.Configuration);
+builder.Services.AddJiraConnector();
 builder.Services.AddDocumentConnector(builder.Configuration);
 builder.Services.AddHostedService<IngestionWorker>();
 builder.Services.AddHostedService<KnowledgeIndexWorker>();

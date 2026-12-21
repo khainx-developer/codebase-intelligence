@@ -11,7 +11,6 @@ namespace CodebaseIntelligence.Connectors.Jira;
 /// <summary>Jira Cloud REST v3 over a single long-lived <see cref="HttpClient"/> (ADR 0024).</summary>
 internal sealed class JiraClient(
     HttpClient http,
-    IOptions<JiraOptions> options,
     TimeProvider time,
     ILogger<JiraClient> logger,
     Func<TimeSpan, CancellationToken, Task>? delay = null)
@@ -22,10 +21,19 @@ internal sealed class JiraClient(
 
     private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? ((d, ct) => Task.Delay(d, time, ct));
 
-    public async IAsyncEnumerable<JsonElement> SearchAsync(string jql, [EnumeratorCancellation] CancellationToken ct)
+    public async IAsyncEnumerable<JsonElement> SearchAsync(
+        JiraConnection connection,
+        string acceptanceCriteriaFieldId,
+        string jql,
+        [EnumeratorCancellation] CancellationToken ct)
     {
-        var o = options.Value;
-        var fields = string.Join(',', "summary", "description", "issuetype", "status", "project", "updated", "parent", "issuelinks", "comment", o.AcceptanceCriteriaFieldId);
+        var fieldNames = new List<string> { "summary", "description", "issuetype", "status", "project", "updated", "parent", "issuelinks", "comment" };
+        if (acceptanceCriteriaFieldId.Length > 0)
+        {
+            fieldNames.Add(acceptanceCriteriaFieldId);
+        }
+
+        var fields = string.Join(',', fieldNames);
         string? pageToken = null;
         var page = 0;
         do
@@ -36,7 +44,7 @@ internal sealed class JiraClient(
                 query.Append("&nextPageToken=").Append(Uri.EscapeDataString(pageToken));
             }
 
-            using var doc = await GetAsync(query.ToString(), ct);
+            using var doc = await GetAsync(connection, query.ToString(), ct);
             var root = doc.RootElement;
             var count = 0;
             if (root.TryGetProperty("issues", out var issues) && issues.ValueKind == JsonValueKind.Array)
@@ -62,13 +70,13 @@ internal sealed class JiraClient(
         while (pageToken is not null);
     }
 
-    public async Task<IReadOnlyList<JsonElement>> GetCommentsAsync(string key, CancellationToken ct)
+    public async Task<IReadOnlyList<JsonElement>> GetCommentsAsync(JiraConnection connection, string key, CancellationToken ct)
     {
         var comments = new List<JsonElement>();
         var startAt = 0;
         while (true)
         {
-            using var doc = await GetAsync($"rest/api/3/issue/{Uri.EscapeDataString(key)}/comment?startAt={startAt}&maxResults={PageSize}", ct);
+            using var doc = await GetAsync(connection, $"rest/api/3/issue/{Uri.EscapeDataString(key)}/comment?startAt={startAt}&maxResults={PageSize}", ct);
             var root = doc.RootElement;
             var pageCount = 0;
             if (root.TryGetProperty("comments", out var page) && page.ValueKind == JsonValueKind.Array)
@@ -89,11 +97,10 @@ internal sealed class JiraClient(
         }
     }
 
-    private async Task<JsonDocument> GetAsync(string relativeUrl, CancellationToken ct)
+    private async Task<JsonDocument> GetAsync(JiraConnection connection, string relativeUrl, CancellationToken ct)
     {
-        var o = options.Value;
-        var uri = new Uri(new Uri(o.SiteUrl.TrimEnd('/') + "/"), relativeUrl);
-        var credentials = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{o.Email}:{o.ApiToken}"));
+        var uri = new Uri(new Uri(connection.SiteUrl.TrimEnd('/') + "/"), relativeUrl);
+        var credentials = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{connection.Email}:{connection.ApiToken}"));
 
         for (var attempt = 1; ; attempt++)
         {

@@ -23,6 +23,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public string AllowedLocalRoot { get; } =
         Path.Combine(Path.GetTempPath(), "ci-api-" + Guid.NewGuid().ToString("N"));
 
+    public string SecretsRoot { get; } =
+        Path.Combine(Path.GetTempPath(), "ci-secrets-" + Guid.NewGuid().ToString("N"));
+
     public static string AdminKeyHash =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(TestAdminKey))).ToLowerInvariant();
 
@@ -43,6 +46,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Git:MirrorRoot", Path.Combine(Path.GetTempPath(), "ci-git-" + Guid.NewGuid().ToString("N")));
         builder.UseSetting("Git:WorkRoot", Path.Combine(Path.GetTempPath(), "ci-work-" + Guid.NewGuid().ToString("N")));
         builder.UseSetting("Auth:AdminKeyHash", AdminKeyHash);
+        builder.UseSetting("Secrets:RootPath", SecretsRoot);
         builder.UseSetting("TypeScriptAnalyzer:ToolDirectory", Path.Combine(FindRepositoryRoot(), "tools", "typescript-analyzer"));
         builder.ConfigureServices((ctx, services) =>
         {

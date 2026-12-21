@@ -11,32 +11,36 @@ internal sealed class JiraSyncService(
     JiraClient client,
     IssueNormalizer normalizer,
     IIssueStore store,
-    IOptions<JiraOptions> options,
     TimeProvider time,
     ILogger<JiraSyncService> logger)
 {
     // JQL compares at minute precision, so the window re-reads the last minutes; the upsert makes the repeat harmless.
     internal static readonly TimeSpan CheckpointOverlap = TimeSpan.FromMinutes(5);
 
-    public async Task SyncProjectAsync(WorkspaceId workspace, string projectKey, CancellationToken ct)
+    /// <summary>Syncs one project of one Jira source with that source's credentials and acceptance-criteria field.</summary>
+    public async Task SyncProjectAsync(
+        WorkspaceId workspace,
+        string projectKey,
+        JiraConnection connection,
+        string acceptanceCriteriaFieldId,
+        CancellationToken ct)
     {
-        var o = options.Value;
         var previous = await store.GetCheckpointAsync(workspace, projectKey, ct);
         var jql = BuildJql(projectKey, previous);
 
         // Everything is held in memory and stored in one transaction, so a failure mid-fetch persists nothing.
         var snapshots = new List<IssueSnapshot>();
-        await foreach (var raw in client.SearchAsync(jql, ct))
+        await foreach (var raw in client.SearchAsync(connection, acceptanceCriteriaFieldId, jql, ct))
         {
             ct.ThrowIfCancellationRequested();
             JsonElement? extraComments = null;
             if (HasIncompleteComments(raw))
             {
                 var key = raw.GetProperty("key").GetString()!;
-                extraComments = JsonSerializer.SerializeToElement(await client.GetCommentsAsync(key, ct));
+                extraComments = JsonSerializer.SerializeToElement(await client.GetCommentsAsync(connection, key, ct));
             }
 
-            snapshots.Add(normalizer.Normalize(raw, o, extraComments));
+            snapshots.Add(normalizer.Normalize(raw, connection.SiteUrl, acceptanceCriteriaFieldId, extraComments));
         }
 
         var newCheckpoint = snapshots.Count > 0

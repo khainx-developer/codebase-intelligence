@@ -504,6 +504,51 @@ namespace CodebaseIntelligence.Infrastructure.Persistence.Migrations
                     b.ToTable("issue_comments", (string)null);
                 });
 
+            modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.JiraSource", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AcceptanceCriteriaFieldId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ProjectKey")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("SiteUrl")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkspaceId", "ProjectKey")
+                        .IsUnique();
+
+                    b.ToTable("jira_sources", (string)null);
+                });
+
             modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.JiraSyncCheckpoint", b =>
                 {
                     b.Property<Guid>("WorkspaceId")
@@ -1163,6 +1208,15 @@ namespace CodebaseIntelligence.Infrastructure.Persistence.Migrations
                     b.HasOne("CodebaseIntelligence.Domain.Knowledge.Issue", null)
                         .WithMany()
                         .HasForeignKey("IssueId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.JiraSource", b =>
+                {
+                    b.HasOne("CodebaseIntelligence.Domain.Knowledge.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -10,6 +10,8 @@ using CodebaseIntelligence.Application.Abstractions.Query;
 using CodebaseIntelligence.Application.Abstractions.Registration;
 using CodebaseIntelligence.Application.Abstractions.Requirements;
 using CodebaseIntelligence.Application.Abstractions.Retrieval;
+using CodebaseIntelligence.Application.Abstractions.Secrets;
+using CodebaseIntelligence.Application.Jira;
 using CodebaseIntelligence.Application.Linking;
 using CodebaseIntelligence.Infrastructure.Access;
 using CodebaseIntelligence.Infrastructure.Artifacts;
@@ -21,6 +23,7 @@ using CodebaseIntelligence.Infrastructure.Linking;
 using CodebaseIntelligence.Infrastructure.Persistence;
 using CodebaseIntelligence.Infrastructure.Query;
 using CodebaseIntelligence.Infrastructure.Registration;
+using CodebaseIntelligence.Infrastructure.Secrets;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -73,6 +76,17 @@ public static class DependencyInjection
         services.AddScoped<IChunkSearchStore, ChunkSearchStore>();
         services.AddScoped<IGraphReader, GraphReader>();
         services.AddScoped<IIssueStore, IssueStore>();
+        services.AddScoped<IJiraSourceStore, JiraSourceStore>();
+        services.AddScoped<IJiraSourceService, JiraSourceService>();
+        services.AddOptions<SecretStoreOptions>().Bind(configuration.GetSection(SecretStoreOptions.SectionName));
+        if (OperatingSystem.IsWindows())
+        {
+            services.AddSingleton<ISecretStore, DpapiSecretStore>();
+        }
+        else
+        {
+            services.AddSingleton<ISecretStore, UnavailableSecretStore>();
+        }
         services.AddScoped<IDocumentStore, DocumentStore>();
         services.AddScoped<ILinkStore, LinkStore>();
         services.AddScoped<IExplicitLinkService, ExplicitLinkService>();

@@ -6,15 +6,17 @@ import { idOf } from "../lib/ids";
 import { ApiKeyPanel } from "./ApiKeyPanel";
 import { ExplorerPanel } from "./ExplorerPanel";
 import { IngestionTab } from "./IngestionTab";
+import { JiraSourcesPanel } from "./JiraSourcesPanel";
 import { RepositoryPanel } from "./RepositoryPanel";
 import { Section } from "./shared";
 
-type Tab = "overview" | "projects" | "ingestion" | "keys" | "explorer";
+type Tab = "overview" | "projects" | "ingestion" | "jira" | "keys" | "explorer";
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "overview", label: "Overview" },
   { id: "projects", label: "Projects" },
   { id: "ingestion", label: "Ingestion" },
+  { id: "jira", label: "Jira sources" },
   { id: "keys", label: "API keys" },
   { id: "explorer", label: "Explorer" },
 ];
@@ -86,6 +88,7 @@ export function WorkspacePage({
       {tab === "ingestion" ? (
         <IngestionTab client={workspaceClient} workspaceId={workspaceId} hasKey={hasKey} />
       ) : null}
+      {tab === "jira" ? <JiraSourcesPanel adminClient={adminClient} workspaceId={workspaceId} /> : null}
       {tab === "keys" ? (
         <ApiKeyPanel
           adminClient={adminClient}
