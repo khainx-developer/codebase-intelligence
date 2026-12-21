@@ -144,6 +144,42 @@ public sealed class CandidateLinkTests(PostgresFixture postgres) : IClassFixture
     }
 
     [Fact]
+    public async Task Key_and_type_name_in_one_section_become_a_candidate_for_the_declaring_file_in_the_database()
+    {
+        var (workspace, repository, file) = await SeedAsync();
+        await using (var db = postgres.CreateContext())
+        {
+            db.Symbols.Add(new Symbol
+            {
+                Id = SymbolId.For(repository, "k:OrderService"),
+                WorkspaceId = workspace,
+                RepositoryId = repository,
+                FileId = file,
+                Key = "k:OrderService",
+                Name = "OrderService",
+                QualifiedName = "Orders.OrderService",
+                Kind = SymbolKind.Class,
+                Language = SourceLanguage.CSharp,
+                Evidence = new SourceEvidence(file, "abc", 1, 5),
+                ExtractionMethod = "test",
+                AnalyzerVersion = "0",
+                ValidFromVersion = 1,
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await IngestDocumentAsync(workspace, repository, "# Orders\nPAY-9 changes OrderService behaviour.\n");
+
+        var candidate = Assert.Single(await CandidateRowsAsync(workspace));
+        Assert.Equal(RelationshipType.RelatesToFile, candidate.Type);
+        Assert.Equal(EntityKind.File, candidate.TargetKind);
+        Assert.Equal(file.Value, candidate.TargetId);
+        Assert.Equal(Confidence.Low, candidate.CandidateConfidence);
+        Assert.Equal(2, candidate.LinkEvidence!.StartLine);
+        Assert.Equal("PAY-9", candidate.LinkEvidence.JiraKey);
+    }
+
+    [Fact]
     public async Task Re_ingesting_identical_documents_adds_and_rewrites_no_candidate_rows()
     {
         var (workspace, repository, _) = await SeedAsync();

@@ -13,6 +13,9 @@ internal sealed class LinkStore(AppDbContext db) : ILinkStore
     private const string CandidateExtractionMethod = "candidate-link/v1";
     private static readonly string[] SourceCommentLanguages = ["CSharp", "TypeScript", "JavaScript"];
 
+    // Methods and functions are left out: their names are too common to name a file reliably.
+    private static readonly SymbolKind[] TypeKinds = [SymbolKind.Class, SymbolKind.Interface, SymbolKind.Struct, SymbolKind.Enum, SymbolKind.Record];
+
     public async Task<IReadOnlySet<string>> GetKnownProjectKeysAsync(WorkspaceId workspace, CancellationToken ct)
     {
         var fromIssues = await db.Issues.AsNoTracking()
@@ -58,6 +61,30 @@ internal sealed class LinkStore(AppDbContext db) : ILinkStore
             .ToListAsync(ct);
 
         return rows.ToDictionary(r => r.Path, r => r.Id.Value, StringComparer.Ordinal);
+    }
+
+    public async Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> GetTypeSymbolFilePathsAsync(
+        WorkspaceId workspace,
+        RepositoryId repository,
+        IReadOnlyCollection<string> names,
+        CancellationToken ct)
+    {
+        var wanted = names.ToArray();
+        var kinds = TypeKinds;
+        var rows = await (from s in db.Symbols.AsNoTracking()
+                          join f in db.Files.AsNoTracking() on s.FileId equals f.Id
+                          where s.WorkspaceId == workspace
+                                && s.RepositoryId == repository
+                                && s.ValidToVersion == null
+                                && kinds.Contains(s.Kind)
+                                && wanted.Contains(s.Name)
+                          select new { s.Name, f.Path })
+            .Distinct()
+            .ToListAsync(ct);
+
+        return rows
+            .GroupBy(r => r.Name, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<string>)g.Select(r => r.Path).Distinct(StringComparer.Ordinal).ToList(), StringComparer.Ordinal);
     }
 
     public async Task<LinkDocumentInfo?> GetDocumentAsync(

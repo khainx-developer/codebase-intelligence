@@ -33,6 +33,13 @@ public sealed class ExplicitLinkServiceTests
             WorkspaceId workspace, RepositoryId repository, IReadOnlyCollection<string> paths, CancellationToken ct) =>
             Task.FromResult<IReadOnlyDictionary<string, Guid>>(paths.Where(Files.ContainsKey).ToDictionary(p => p, p => Files[p]));
 
+        public Dictionary<string, List<string>> TypeSymbols { get; } = [];
+
+        public Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> GetTypeSymbolFilePathsAsync(
+            WorkspaceId workspace, RepositoryId repository, IReadOnlyCollection<string> names, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyDictionary<string, IReadOnlyList<string>>>(
+                names.Where(TypeSymbols.ContainsKey).ToDictionary(n => n, n => (IReadOnlyList<string>)TypeSymbols[n], StringComparer.Ordinal));
+
         public Task<LinkDocumentInfo?> GetDocumentAsync(WorkspaceId workspace, RepositoryId repository, string sourcePath, CancellationToken ct) =>
             Task.FromResult(Documents.GetValueOrDefault(sourcePath));
 
@@ -314,6 +321,74 @@ public sealed class ExplicitLinkServiceTests
 
         Assert.Equal(4, store.Saved.Count);
         Assert.All(store.Saved, l => l.Evidence.Validate());
+    }
+
+    [Fact]
+    public async Task Key_and_type_name_in_one_section_become_a_candidate_for_the_declaring_file()
+    {
+        var store = new FakeLinkStore();
+        store.Issues.Add("PAY-1");
+        var fileId = Guid.NewGuid();
+        store.Files["src/Orders/OrderService.cs"] = fileId;
+        store.TypeSymbols["OrderService"] = ["src/Orders/OrderService.cs"];
+        store.Documents["docs/a.md"] = DocInfo("h1", (1, 1, 1, 3));
+
+        await new ExplicitLinkService(store).LinkDocumentsAsync(
+            Workspace, Repository, [DocText("# Orders\nPAY-1 changes OrderService\n")], Ct);
+
+        var candidate = Assert.Single(store.Candidates);
+        Assert.Equal("PAY-1", candidate.IssueKey);
+        Assert.Equal("src/Orders/OrderService.cs", candidate.Path);
+        Assert.Equal(fileId, candidate.FileId);
+        Assert.Equal(Confidence.Low, candidate.Confidence);
+        Assert.Equal(2, candidate.Evidence.StartLine);
+        Assert.Equal("PAY-1", candidate.Evidence.JiraKey);
+        Assert.DoesNotContain(store.Saved, l => l.Type == RelationshipType.MentionsFile);
+    }
+
+    [Fact]
+    public async Task Key_and_type_name_in_different_sections_make_no_candidate()
+    {
+        var store = new FakeLinkStore();
+        store.Issues.Add("PAY-1");
+        store.Files["src/Orders/OrderService.cs"] = Guid.NewGuid();
+        store.TypeSymbols["OrderService"] = ["src/Orders/OrderService.cs"];
+        store.Documents["docs/a.md"] = DocInfo("h1", (1, 1, 1, 2), (2, 1, 3, 4));
+
+        await new ExplicitLinkService(store).LinkDocumentsAsync(
+            Workspace, Repository, [DocText("# A\nPAY-1 here\n# B\nOrderService here\n")], Ct);
+
+        Assert.Empty(store.Candidates);
+    }
+
+    [Fact]
+    public async Task Type_name_declared_in_two_files_is_skipped_as_ambiguous()
+    {
+        var store = new FakeLinkStore();
+        store.Issues.Add("PAY-1");
+        store.Files["src/A/Shared.cs"] = Guid.NewGuid();
+        store.Files["src/B/Shared.cs"] = Guid.NewGuid();
+        store.TypeSymbols["SharedHelper"] = ["src/A/Shared.cs", "src/B/Shared.cs"];
+        store.Documents["docs/a.md"] = DocInfo("h1", (1, 1, 1, 3));
+
+        await new ExplicitLinkService(store).LinkDocumentsAsync(
+            Workspace, Repository, [DocText("# Pay\nPAY-1 uses SharedHelper\n")], Ct);
+
+        Assert.Empty(store.Candidates);
+    }
+
+    [Fact]
+    public async Task Type_name_whose_declaring_file_is_not_current_makes_no_candidate()
+    {
+        var store = new FakeLinkStore();
+        store.Issues.Add("PAY-1");
+        store.TypeSymbols["OrderService"] = ["src/Orders/Deleted.cs"];
+        store.Documents["docs/a.md"] = DocInfo("h1", (1, 1, 1, 3));
+
+        await new ExplicitLinkService(store).LinkDocumentsAsync(
+            Workspace, Repository, [DocText("# Pay\nPAY-1 uses OrderService\n")], Ct);
+
+        Assert.Empty(store.Candidates);
     }
 
     [Fact]

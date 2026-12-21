@@ -132,6 +132,8 @@ public sealed class ExplicitLinkService(ILinkStore store) : IExplicitLinkService
                 sectionKeys.Add(new SectionKey(kind, id, key));
             }
 
+            await AddSymbolCandidatesAsync(workspace, repository, info, text, path, sectionKeys, SourceAt, run, ct);
+
             var mentions = MarkdownPathExtractor.Extract(text);
             if (mentions.Count == 0)
             {
@@ -163,6 +165,66 @@ public sealed class ExplicitLinkService(ILinkStore store) : IExplicitLinkService
         }
 
         return await FinishAsync(run, ct);
+    }
+
+    /// <summary>
+    /// A Jira key and a type name that one document section names together is a candidate for the file that
+    /// declares the type. A name declared in more than one file is skipped, since the file is then unknown.
+    /// </summary>
+    private async Task AddSymbolCandidatesAsync(
+        WorkspaceId workspace,
+        RepositoryId repository,
+        LinkDocumentInfo info,
+        string text,
+        string documentPath,
+        List<SectionKey> sectionKeys,
+        Func<int, (EntityKind Kind, Guid Id)> sourceAt,
+        Run run,
+        CancellationToken ct)
+    {
+        if (sectionKeys.Count == 0)
+        {
+            return;
+        }
+
+        var mentions = SymbolNameExtractor.Extract(text);
+        if (mentions.Count == 0)
+        {
+            return;
+        }
+
+        var declared = await store.GetTypeSymbolFilePathsAsync(
+            workspace, repository, mentions.Select(m => m.Name).Distinct(StringComparer.Ordinal).ToArray(), ct);
+
+        var named = new List<(EntityKind Kind, Guid Id, string Path, int Line, string Name)>();
+        foreach (var (name, line) in mentions)
+        {
+            if (!declared.TryGetValue(name, out var paths) || paths.Count != 1)
+            {
+                continue;
+            }
+
+            var (kind, id) = sourceAt(line);
+            named.Add((kind, id, paths[0], line, name));
+        }
+
+        if (named.Count == 0)
+        {
+            return;
+        }
+
+        // Only a file that is current in the repository can be a candidate target, as for file-path candidates.
+        var currentFiles = await store.GetIndexedFilesAsync(
+            workspace, repository, named.Select(n => n.Path).Distinct(StringComparer.Ordinal).ToArray(), ct);
+        var repositoryText = repository.ToString();
+        foreach (var key in sectionKeys)
+        {
+            foreach (var target in named.Where(n => n.Kind == key.Kind && n.Id == key.Id && currentFiles.ContainsKey(n.Path)))
+            {
+                var evidence = new LinkEvidence(repositoryText, key.Kind, documentPath, info.Version, null, target.Line, target.Line, key.Key);
+                run.AddCandidate(key.Key, target.Path, currentFiles[target.Path], evidence);
+            }
+        }
     }
 
     private async Task<LinkResult> FinishAsync(Run run, CancellationToken ct)
