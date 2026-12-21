@@ -14,6 +14,7 @@ Strategy: vertical slices. The first target is the architecture doc's section 20
 - [x] 0004 Symbol ID scheme (workspace + repo + documentation-comment ID; version-aware via commit)
 - [x] 0005 Embedding provider and dimension ([ADR 0005](decisions/0005-embedding-provider-and-dimension.md))
 - [x] 0006 Whether AI interpretations need human approval before reuse ([ADR 0006](decisions/0006-ai-interpretation-approval.md))
+- [ ] 0033 Embedding model for semantic retrieval: keep hashing, self-hosted 384-dim model, or hosted API ([proposed](decisions/0033-embedding-model-for-semantic-retrieval.md); needs owner decision)
 
 ## M0 — Solution scaffolding
 
@@ -72,7 +73,8 @@ Goal: empty but correct skeleton that builds, tests, and runs Postgres locally.
 - [x] Tools: `list_repositories`, `search_code`, `get_symbol`, `get_dependencies`
 - [x] Caller resolution and workspace authorization; audit log of tool calls
 - [x] MCP tests via SDK client; schema and isolation tests
-- [ ] Manual validation with one real AI coding agent against the two repos; record findings
+- [ ] Manual validation with one real AI coding agent against the two repos; record findings. Checklist and findings table: [m2-mcp-validation.md](m2-mcp-validation.md). Run by a person with a real agent; not ticked by automated tests.
+- [ ] Operational: re-ingest each repo at its current commit before validation. Repos ingested before ADR 0032 have no file content, so indexing skips their files until the same commit is ingested again. Done by the operator; not run by automated tests.
 
 **Exit:** An external agent answers real questions about the indexed repos through MCP with no domain logic in the MCP layer.
 
