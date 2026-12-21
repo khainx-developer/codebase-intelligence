@@ -16,6 +16,16 @@ public interface ILinkStore
         IReadOnlyCollection<string> paths,
         CancellationToken ct);
 
+    /// <summary>
+    /// Type symbols that are current in the repository and whose name is one of <paramref name="names"/>: name to the
+    /// distinct paths of the files that declare it. A name declared in several files maps to several paths.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, IReadOnlyList<string>>> GetTypeSymbolFilePathsAsync(
+        WorkspaceId workspace,
+        RepositoryId repository,
+        IReadOnlyCollection<string> names,
+        CancellationToken ct);
+
     /// <summary>The active document at <paramref name="sourcePath"/>, or null.</summary>
     Task<LinkDocumentInfo?> GetDocumentAsync(WorkspaceId workspace, RepositoryId repository, string sourcePath, CancellationToken ct);
 
