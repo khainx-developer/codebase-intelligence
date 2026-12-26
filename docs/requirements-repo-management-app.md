@@ -37,7 +37,7 @@ Each requirement has an ID so it can be referenced in reviews and tests. Require
 
 ### Ingestion
 
-- FR-6: Start ingestion for a repository at a full commit SHA entered by the user.
+- FR-6: Start ingestion for a repository at a full commit SHA entered by the user. An empty value means the latest commit of the default branch, resolved by the Worker.
 - FR-7: Show a job's status, phase, attempt count, next attempt time and error. Poll until the status is terminal.
 - FR-8: List ingestion jobs for a repository, newest first (new endpoint).
 

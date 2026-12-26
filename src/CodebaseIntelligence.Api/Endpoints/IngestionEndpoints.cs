@@ -96,5 +96,5 @@ public static class IngestionEndpoints
         };
     }
 
-    public sealed record EnqueueIngestionRequest(string CommitSha);
+    public sealed record EnqueueIngestionRequest(string? CommitSha = null);
 }

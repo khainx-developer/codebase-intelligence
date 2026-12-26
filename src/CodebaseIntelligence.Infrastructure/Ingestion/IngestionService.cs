@@ -17,12 +17,14 @@ internal sealed partial class IngestionService(AppDbContext db, TimeProvider tim
     public async Task<ServiceResult<IngestionJobDto>> EnqueueAsync(
         WorkspaceId workspace,
         RepositoryId repository,
-        string commitSha,
+        string? commitSha,
         CancellationToken ct)
     {
-        if (!CommitShaPattern().IsMatch(commitSha))
+        // Empty means "latest". The API has no git mirror, so the worker resolves it after fetching.
+        var target = string.IsNullOrWhiteSpace(commitSha) ? string.Empty : commitSha;
+        if (target.Length > 0 && !CommitShaPattern().IsMatch(target))
         {
-            return new(ServiceOutcome.Invalid, null, "commitSha must be a 40-character hexadecimal git commit id.");
+            return new(ServiceOutcome.Invalid, null, "commitSha must be empty or a 40-character hexadecimal git commit id.");
         }
 
         var repo = await db.Repositories.AsNoTracking()
@@ -45,7 +47,7 @@ internal sealed partial class IngestionService(AppDbContext db, TimeProvider tim
             RepositoryId = repository,
             Type = IngestionJobType.FullIndex,
             Status = IngestionJobStatus.Queued,
-            TargetCommitSha = commitSha.ToLowerInvariant(),
+            TargetCommitSha = target.ToLowerInvariant(),
             BaseCommitSha = repo.LastIndexedCommit,
             Attempts = 0,
             CreatedAt = time.GetUtcNow(),

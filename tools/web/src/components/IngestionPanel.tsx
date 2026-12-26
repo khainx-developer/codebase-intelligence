@@ -70,8 +70,8 @@ export function IngestionPanel({
 
   async function start(event: FormEvent) {
     event.preventDefault();
-    if (!isFullCommitSha(commitSha)) {
-      setError("Enter the full 40-character commit SHA.");
+    if (commitSha.trim() !== "" && !isFullCommitSha(commitSha)) {
+      setError("Enter the full 40-character commit SHA, or leave it empty for the latest commit.");
       return;
     }
     setBusy(true);
@@ -94,7 +94,7 @@ export function IngestionPanel({
         Jobs stay Queued until the Worker is running. Status updates every 5 seconds until the job finishes.
       </p>
       <form onSubmit={start}>
-        <Field label="Full commit SHA (40 hexadecimal characters)">
+        <Field label="Full commit SHA (empty = latest on the default branch)">
           <input value={commitSha} onChange={(event) => setCommitSha(event.target.value)} spellCheck={false} />
         </Field>
         <button type="submit" disabled={busy}>
@@ -129,7 +129,7 @@ function JobStatus({ job, polling }: { job: IngestionJobDto; polling: boolean })
       <dd>{job.phase}</dd>
       <dt>Commit</dt>
       <dd>
-        <code>{job.targetCommitSha}</code>
+        <code>{job.targetCommitSha || "latest"}</code>
       </dd>
       <dt>Attempts</dt>
       <dd>{job.attempts}</dd>
@@ -198,7 +198,7 @@ function JobList({
             <tr key={idOf(job.id)}>
               <td>{new Date(job.createdAt).toLocaleString()}</td>
               <td>
-                <code>{job.targetCommitSha.slice(0, 12)}</code>
+                <code>{job.targetCommitSha.slice(0, 12) || "latest"}</code>
               </td>
               <td>{job.status}</td>
               <td>{job.phase}</td>

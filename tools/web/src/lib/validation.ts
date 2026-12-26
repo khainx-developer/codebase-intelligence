@@ -1,4 +1,4 @@
-// FR-6: the API accepts only a full 40-character hexadecimal commit id.
+// FR-6: a commit id, when given, must be the full 40-character hexadecimal form.
 const FULL_SHA = /^[0-9a-fA-F]{40}$/;
 
 export function isFullCommitSha(value: string): boolean {

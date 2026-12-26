@@ -78,7 +78,8 @@ internal sealed class IngestionStore(AppDbContext db, TimeProvider time, ILogger
             repo.LastIndexedCommit,
             job.KnowledgeVersionId,
             job.Checkpoint,
-            job.Attempts);
+            job.Attempts,
+            repo.DefaultBranch);
     }
 
     public async Task SetPhaseAsync(ClaimedJob job, IngestionPhase phase, CancellationToken ct)
@@ -88,6 +89,16 @@ internal sealed class IngestionStore(AppDbContext db, TimeProvider time, ILogger
             .Where(j => j.Id == job.JobId && j.WorkspaceId == job.WorkspaceId)
             .ExecuteUpdateAsync(
                 s => s.SetProperty(j => j.Phase, phase).SetProperty(j => j.UpdatedAt, now),
+                ct);
+    }
+
+    public async Task SetTargetCommitAsync(ClaimedJob job, string commitSha, CancellationToken ct)
+    {
+        var now = time.GetUtcNow();
+        await db.IngestionJobs.IgnoreQueryFilters()
+            .Where(j => j.Id == job.JobId && j.WorkspaceId == job.WorkspaceId)
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(j => j.TargetCommitSha, commitSha).SetProperty(j => j.UpdatedAt, now),
                 ct);
     }
 

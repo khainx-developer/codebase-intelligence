@@ -25,7 +25,11 @@ public sealed class IngestionPipeline(
         {
             await store.SetPhaseAsync(job, IngestionPhase.Fetching, ct);
             await git.EnsureMirrorAsync(job.RepositoryId, job.Location, ct);
-            var resolved = await git.ResolveCommitAsync(job.RepositoryId, job.TargetCommitSha, ct);
+            var latest = job.TargetCommitSha.Length == 0;
+            var resolved = await git.ResolveCommitAsync(
+                job.RepositoryId,
+                latest ? job.DefaultBranch : job.TargetCommitSha,
+                ct);
             if (IsFullObjectId(job.TargetCommitSha)
                 && !string.Equals(resolved, job.TargetCommitSha, StringComparison.OrdinalIgnoreCase))
             {
@@ -34,6 +38,10 @@ public sealed class IngestionPipeline(
             }
 
             job = job with { TargetCommitSha = resolved };
+            if (latest)
+            {
+                await store.SetTargetCommitAsync(job, resolved, ct);
+            }
 
             if (string.Equals(resolved, job.LastIndexedCommit, StringComparison.OrdinalIgnoreCase)
                 && !await store.NeedsAnalysisAsync(job, ct))

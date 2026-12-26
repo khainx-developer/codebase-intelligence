@@ -86,6 +86,27 @@ public sealed class RegistrationApiTests(ApiFactory factory) : IClassFixture<Api
     }
 
     [Fact]
+    public async Task Enqueue_ingestion_without_commit_sha_is_accepted()
+    {
+        var (wsId, key) = await factory.CreateWorkspaceWithKeyAsync(Ct);
+        using var client = factory.WithBearer(key);
+        using var repo = new Support.GitFixtureRepo(factory.AllowedLocalRoot);
+        repo.Write("a.cs", "class A {}");
+        repo.Commit("c1");
+        var reg = await client.PostAsJsonAsync(
+            $"/workspaces/{wsId}/repositories",
+            new { name = "r", location = repo.Path, defaultBranch = "main" },
+            Ct);
+        var repoId = ApiFactory.ReadGuid(await reg.Content.ReadFromJsonAsync<JsonElement>(Ct), "id");
+
+        var enqueue = await client.PostAsJsonAsync(
+            $"/workspaces/{wsId}/repositories/{repoId}/ingestions",
+            new { },
+            Ct);
+        Assert.Equal(HttpStatusCode.Created, enqueue.StatusCode);
+    }
+
+    [Fact]
     public async Task Invalid_location_returns_400()
     {
         var (wsId, key) = await factory.CreateWorkspaceWithKeyAsync(Ct);

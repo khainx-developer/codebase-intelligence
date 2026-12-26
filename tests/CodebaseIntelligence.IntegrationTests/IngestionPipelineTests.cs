@@ -45,6 +45,27 @@ public sealed class IngestionPipelineTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Empty_target_ingests_latest_commit_of_default_branch()
+    {
+        using var fixture = new Support.GitFixtureRepo();
+        fixture.Write("src/a.cs", "class A {}");
+        fixture.Commit("c1");
+        fixture.Write("src/b.cs", "class B {}");
+        var head = fixture.Commit("c2");
+
+        await using var host = Support.IngestionTestServices.Create(postgres.ConnectionString, fixture.Path);
+        var (workspaceId, repositoryId) = await SeedRepositoryAsync(host, fixture.Path);
+
+        await RunToSuccessAsync(host, workspaceId, repositoryId, string.Empty);
+
+        var job = await host.Db.IngestionJobs.AsNoTracking().SingleAsync(j => j.RepositoryId == repositoryId, Ct);
+        Assert.Equal(IngestionJobStatus.Succeeded, job.Status);
+        Assert.Equal(head, job.TargetCommitSha);
+        var repo = await host.Db.Repositories.AsNoTracking().SingleAsync(r => r.Id == repositoryId, Ct);
+        Assert.Equal(head, repo.LastIndexedCommit);
+    }
+
+    [Fact]
     public async Task Second_run_for_same_commit_is_no_op()
     {
         using var fixture = new Support.GitFixtureRepo();

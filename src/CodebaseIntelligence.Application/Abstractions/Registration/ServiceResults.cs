@@ -67,7 +67,7 @@ public interface IIngestionService
     Task<ServiceResult<IngestionJobDto>> EnqueueAsync(
         WorkspaceId workspace,
         RepositoryId repository,
-        string commitSha,
+        string? commitSha,
         CancellationToken ct);
 
     Task<ServiceResult<IngestionJobDto>> GetJobAsync(

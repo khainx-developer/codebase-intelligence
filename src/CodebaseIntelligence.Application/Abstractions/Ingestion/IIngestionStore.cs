@@ -14,7 +14,8 @@ public sealed record ClaimedJob(
     string? LastIndexedCommit,
     KnowledgeVersionId? KnowledgeVersionId,
     string? Checkpoint,
-    int Attempts);
+    int Attempts,
+    string DefaultBranch);
 
 public sealed record BuildingVersion(KnowledgeVersionId Id, int Number);
 
@@ -23,6 +24,9 @@ public interface IIngestionStore
     Task<ClaimedJob?> ClaimNextAsync(TimeSpan leaseTimeout, int maxAttempts, CancellationToken ct);
 
     Task SetPhaseAsync(ClaimedJob job, IngestionPhase phase, CancellationToken ct);
+
+    /// <summary>Pins a "latest" job to the commit it resolved to, so a retry cannot drift to a newer one.</summary>
+    Task SetTargetCommitAsync(ClaimedJob job, string commitSha, CancellationToken ct);
 
     Task CompleteNoOpAsync(ClaimedJob job, CancellationToken ct);
 

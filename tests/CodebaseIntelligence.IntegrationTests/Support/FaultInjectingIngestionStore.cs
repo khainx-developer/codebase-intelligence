@@ -23,6 +23,9 @@ public sealed class FaultInjectingIngestionStore(IIngestionStore inner) : IInges
     public Task SetPhaseAsync(ClaimedJob job, IngestionPhase phase, CancellationToken ct) =>
         inner.SetPhaseAsync(job, phase, ct);
 
+    public Task SetTargetCommitAsync(ClaimedJob job, string commitSha, CancellationToken ct) =>
+        inner.SetTargetCommitAsync(job, commitSha, ct);
+
     public Task CompleteNoOpAsync(ClaimedJob job, CancellationToken ct) =>
         inner.CompleteNoOpAsync(job, ct);
 
