@@ -108,7 +108,7 @@ Goal: empty but correct skeleton that builds, tests, and runs Postgres locally.
 
 ## M5 — Phase 5: Continuous updates
 
-- [ ] Git change detection (commit diff, webhooks/polling); GitHub PR/commit connector
+- [x] Git change detection (commit diff, webhooks/polling); GitHub PR/commit connector ([ADR 0036](decisions/0036-git-change-detection.md), [ADR 0037](decisions/0037-github-pull-requests-and-pat.md))
 - [ ] Jira update sync; document version detection
 - [ ] Incremental re-analysis: affected-file and affected-relationship resolution
 - [ ] Knowledge versioning with staged publication; stale-knowledge metric

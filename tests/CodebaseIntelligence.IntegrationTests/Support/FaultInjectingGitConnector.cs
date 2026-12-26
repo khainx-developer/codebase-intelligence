@@ -46,4 +46,10 @@ public sealed class FaultInjectingGitConnector(IGitConnector inner) : IGitConnec
 
         return inner.CheckoutAsync(repository, commitSha, ct);
     }
+
+    public Task<GitCommitRange> ListCommitsAsync(RepositoryId repository, string? fromShaExclusive, string toSha, int max, CancellationToken ct) =>
+        inner.ListCommitsAsync(repository, fromShaExclusive, toSha, max, ct);
+
+    public Task<bool> IsAncestorAsync(RepositoryId repository, string ancestorSha, string descendantSha, CancellationToken ct) =>
+        inner.IsAncestorAsync(repository, ancestorSha, descendantSha, ct);
 }

@@ -185,6 +185,49 @@ public sealed class MigrationTests : IAsyncLifetime
         Assert.False(await ctx.ToolCallAudits.AnyAsync(a => a.Id == audit.Id, Ct));
     }
 
+    [Fact]
+    public async Task GitHubSyncCheckpoint_cursor_migration_makes_the_column_nullable_and_clears_old_values()
+    {
+        var workspace = new Workspace { Id = WorkspaceId.New(), Name = "w-" + Guid.NewGuid().ToString("N"), CreatedAt = DateTimeOffset.UtcNow };
+        var repo = new Repository { Id = RepositoryId.New(), WorkspaceId = workspace.Id, Name = "r", Location = "https://example.invalid/r.git", CreatedAt = DateTimeOffset.UtcNow };
+        var oldValue = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+
+        await using (var db = CreateContext())
+        {
+            await db.Database.MigrateAsync(Ct);
+            Assert.False(db.Database.HasPendingModelChanges());
+            db.AddRange(workspace, repo);
+            await db.SaveChangesAsync(Ct);
+
+            var migrator = db.Database.GetService<IMigrator>();
+            await migrator.MigrateAsync("AddGitChangeDetectionAndGitHub", Ct);
+            Assert.Equal(["UpdatedAtCheckpoint"], await ColumnsAsync(db, "NO"));
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                 INSERT INTO github_sync_checkpoints ("WorkspaceId", "RepositoryId", "UpdatedAtCheckpoint", "CompletedAt")
+                 VALUES ({workspace.Id.Value}, {repo.Id.Value}, {oldValue}, {oldValue})
+                 """,
+                Ct);
+        }
+
+        await using var migrated = CreateContext();
+        await migrated.Database.MigrateAsync(Ct);
+
+        Assert.Equal(["UpdatedAtCursor"], await ColumnsAsync(migrated, "YES"));
+        Assert.Empty(await ColumnsAsync(migrated, "NO"));
+        var row = await migrated.GitHubSyncCheckpoints.AsNoTracking().SingleAsync(c => c.RepositoryId == repo.Id, Ct);
+        Assert.Null(row.UpdatedAtCursor);
+        Assert.Equal(oldValue, row.CompletedAt);
+        Assert.False(migrated.Database.HasPendingModelChanges());
+    }
+
+    private static Task<List<string>> ColumnsAsync(AppDbContext db, string nullable) =>
+        db.Database.SqlQuery<string>(
+            $"""
+             SELECT column_name AS "Value" FROM information_schema.columns
+             WHERE table_name = 'github_sync_checkpoints' AND column_name LIKE 'UpdatedAt%' AND is_nullable = {nullable}
+             """).ToListAsync(Ct);
+
     private AppDbContext CreateContext() =>
         new(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(_container.GetConnectionString()).Options);
 }

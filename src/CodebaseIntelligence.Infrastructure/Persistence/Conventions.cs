@@ -22,6 +22,9 @@ internal sealed class AcceptanceCriterionIdConverter() : ValueConverter<Acceptan
 internal sealed class IssueCommentIdConverter() : ValueConverter<IssueCommentId, Guid>(v => v.Value, v => new IssueCommentId(v));
 internal sealed class DocumentIdConverter() : ValueConverter<DocumentId, Guid>(v => v.Value, v => new DocumentId(v));
 internal sealed class SectionIdConverter() : ValueConverter<SectionId, Guid>(v => v.Value, v => new SectionId(v));
+internal sealed class GitCommitIdConverter() : ValueConverter<GitCommitId, Guid>(v => v.Value, v => new GitCommitId(v));
+internal sealed class PullRequestIdConverter() : ValueConverter<PullRequestId, Guid>(v => v.Value, v => new PullRequestId(v));
+internal sealed class GitHubSourceIdConverter() : ValueConverter<GitHubSourceId, Guid>(v => v.Value, v => new GitHubSourceId(v));
 
 internal static class ConventionExtensions
 {
@@ -61,5 +64,9 @@ internal static class ConventionExtensions
         b.Properties<IssueCommentId>().HaveConversion<IssueCommentIdConverter>();
         b.Properties<DocumentId>().HaveConversion<DocumentIdConverter>();
         b.Properties<SectionId>().HaveConversion<SectionIdConverter>();
+        b.Properties<GitCommitId>().HaveConversion<GitCommitIdConverter>();
+        b.Properties<PullRequestId>().HaveConversion<PullRequestIdConverter>();
+        b.Properties<GitHubSourceId>().HaveConversion<GitHubSourceIdConverter>();
+        b.Properties<GitFileChangeType>().HaveConversion<string>().HaveMaxLength(32);
     }
 }

@@ -40,6 +40,10 @@ dotnet format CodebaseIntelligence.slnx --verify-no-changes
 docker compose up -d postgres      # local Postgres with pgvector
 ```
 
+Working-copy line endings are CRLF (`.gitattributes`, `.editorconfig`). Coding tools write LF, so convert new files to CRLF before the `dotnet format` gate.
+
+EF migrations: this repo has no local dotnet-ef tool manifest, and `dotnet tool restore` does not provide it. Use the global `dotnet-ef` (10.x). Check that a generated migration does not drop and re-add a renamed column; hand-edit it to `RenameColumn` if it does.
+
 For `tools/typescript-analyzer`, use Node.js 22 or later, run `npm ci` (never hand-edit `package-lock.json`), and run `npm test` in that directory when changing the Node tool.
 
 `dotnet test` **fails** (it does not skip) when Node 22+ or `tools/typescript-analyzer/node_modules` is missing; run `npm ci --prefix tools/typescript-analyzer`.

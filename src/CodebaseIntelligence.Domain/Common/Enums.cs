@@ -7,7 +7,7 @@ public enum EntityKind
     Symbol,
     Issue,
 
-    // Link sources. Commits, branches and pull requests have no entity row of their own; their ids come from LinkSourceIds.
+    // Link sources. Branches have no entity row; commits and pull requests have rows (ADR 0036, 0037) whose ids are the LinkSourceIds values.
     Commit,
     Branch,
     PullRequest,
@@ -161,4 +161,30 @@ public enum InterpretationSubjectKind
 {
     Repository,
     Module,
+}
+
+public enum GitFileChangeType
+{
+    Added,
+    Modified,
+    Deleted,
+    Renamed,
+    Copied,
+    TypeChanged,
+}
+
+public static class GitFileChangeTypes
+{
+    /// <summary>Maps the leading letter of a git name-status code (A, M, D, R100, C75, T). Unknown codes are null.</summary>
+    public static GitFileChangeType? FromStatus(string status) =>
+        status.Length == 0 ? null : status[0] switch
+        {
+            'A' => GitFileChangeType.Added,
+            'M' => GitFileChangeType.Modified,
+            'D' => GitFileChangeType.Deleted,
+            'R' => GitFileChangeType.Renamed,
+            'C' => GitFileChangeType.Copied,
+            'T' => GitFileChangeType.TypeChanged,
+            _ => null,
+        };
 }

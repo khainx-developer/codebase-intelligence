@@ -76,6 +76,7 @@ app.MapHealthChecks("/health", new() { Predicate = check => check.Tags.Contains(
 app.MapRegistrationEndpoints();
 app.MapApiKeyEndpoints();
 app.MapJiraSourceEndpoints();
+app.MapGitHubSourceEndpoints();
 app.MapIngestionEndpoints();
 app.MapQueryEndpoints();
 app.MapCodebaseIntelligenceMcp("/mcp").RequireAuthorization(ApiKeyAuth.McpPolicy);

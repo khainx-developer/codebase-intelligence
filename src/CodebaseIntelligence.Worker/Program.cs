@@ -1,6 +1,7 @@
 using CodebaseIntelligence.Analysis.DotNet;
 using CodebaseIntelligence.Analysis.TypeScript;
 using CodebaseIntelligence.Connectors.Documents;
+using CodebaseIntelligence.Connectors.GitHub;
 using CodebaseIntelligence.Connectors.Jira;
 using CodebaseIntelligence.Infrastructure;
 using CodebaseIntelligence.Infrastructure.Persistence;
@@ -15,10 +16,14 @@ builder.Services.AddDotNetAnalysis();
 builder.Services.AddTypeScriptAnalysis(builder.Configuration);
 builder.Services.AddIngestion(builder.Configuration);
 builder.Services.AddJiraConnector();
+builder.Services.AddGitHubConnector(builder.Configuration);
+builder.Services.AddScoped<IPolledRepositorySource, DbPolledRepositorySource>();
 builder.Services.AddDocumentConnector(builder.Configuration);
 builder.Services.AddHostedService<IngestionWorker>();
 builder.Services.AddHostedService<KnowledgeIndexWorker>();
 builder.Services.AddHostedService<JiraSyncWorker>();
+builder.Services.AddHostedService<GitChangePollingWorker>();
+builder.Services.AddHostedService<GitHubSyncWorker>();
 
 var host = builder.Build();
 await host.Services.MigrateOnStartupAsync(builder.Configuration, host.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping);
