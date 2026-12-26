@@ -2,6 +2,8 @@ using CodebaseIntelligence.Application.Abstractions;
 using CodebaseIntelligence.Application.Abstractions.Audit;
 using CodebaseIntelligence.Application.Abstractions.Documentation;
 using CodebaseIntelligence.Application.Abstractions.Documents;
+using CodebaseIntelligence.Application.Abstractions.Git;
+using CodebaseIntelligence.Application.Abstractions.GitHub;
 using CodebaseIntelligence.Application.Abstractions.Ingestion;
 using CodebaseIntelligence.Application.Abstractions.Jira;
 using CodebaseIntelligence.Application.Abstractions.Knowledge;
@@ -11,11 +13,14 @@ using CodebaseIntelligence.Application.Abstractions.Registration;
 using CodebaseIntelligence.Application.Abstractions.Requirements;
 using CodebaseIntelligence.Application.Abstractions.Retrieval;
 using CodebaseIntelligence.Application.Abstractions.Secrets;
+using CodebaseIntelligence.Application.GitHub;
 using CodebaseIntelligence.Application.Jira;
 using CodebaseIntelligence.Application.Linking;
 using CodebaseIntelligence.Infrastructure.Access;
 using CodebaseIntelligence.Infrastructure.Artifacts;
 using CodebaseIntelligence.Infrastructure.Documents;
+using CodebaseIntelligence.Infrastructure.Git;
+using CodebaseIntelligence.Infrastructure.GitHub;
 using CodebaseIntelligence.Infrastructure.Ingestion;
 using CodebaseIntelligence.Infrastructure.Jira;
 using CodebaseIntelligence.Infrastructure.Knowledge;
@@ -78,6 +83,10 @@ public static class DependencyInjection
         services.AddScoped<IIssueStore, IssueStore>();
         services.AddScoped<IJiraSourceStore, JiraSourceStore>();
         services.AddScoped<IJiraSourceService, JiraSourceService>();
+        services.AddScoped<IGitChangeStore, GitChangeStore>();
+        services.AddScoped<IPullRequestStore, PullRequestStore>();
+        services.AddScoped<IGitHubSourceStore, GitHubSourceStore>();
+        services.AddScoped<IGitHubSourceService, GitHubSourceService>();
         services.AddOptions<SecretStoreOptions>().Bind(configuration.GetSection(SecretStoreOptions.SectionName));
         if (OperatingSystem.IsWindows())
         {

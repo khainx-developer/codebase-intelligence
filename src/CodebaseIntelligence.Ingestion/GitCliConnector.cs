@@ -208,6 +208,151 @@ public sealed class GitCliConnector(IOptions<GitOptions> gitOptions) : IGitConne
         return new GitCheckout(workDir);
     }
 
+    public async Task<GitCommitRange> ListCommitsAsync(
+        RepositoryId repository,
+        string? fromShaExclusive,
+        string toSha,
+        int max,
+        CancellationToken ct)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(max);
+        var options = gitOptions.Value;
+        var mirrorPath = MirrorPath(repository);
+
+        // `git log -n` keeps the newest commits and `--reverse` only reorders them afterwards, so a limited
+        // log would drop the oldest commits of a truncated range. Select the oldest SHAs with rev-list first.
+        var revList = await RunGitAsync(
+            options,
+            args =>
+            {
+                args.Add("--git-dir");
+                args.Add(mirrorPath);
+                args.Add("rev-list");
+                args.Add("--reverse");
+                args.Add("--topo-order");
+                args.Add(fromShaExclusive is null ? toSha : $"{fromShaExclusive}..{toSha}");
+                args.Add("--");
+            },
+            ct);
+
+        var shas = revList.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var truncated = shas.Length > max;
+        if (shas.Length == 0)
+        {
+            return new GitCommitRange([], false);
+        }
+
+        var selected = shas.Take(max);
+        var log = await RunGitTextAsync(
+            options,
+            string.Join('\n', selected) + "\n",
+            args =>
+            {
+                args.Add("-c");
+                args.Add("core.quotepath=false");
+                args.Add("--git-dir");
+                args.Add(mirrorPath);
+                args.Add("log");
+                args.Add("--no-walk=unsorted");
+                args.Add("--stdin");
+                args.Add("--name-status");
+                args.Add("-M");
+                args.Add("--format=" + LogFormat);
+            },
+            ct);
+
+        return new GitCommitRange(ParseLog(log), truncated);
+    }
+
+    public async Task<bool> IsAncestorAsync(
+        RepositoryId repository,
+        string ancestorSha,
+        string descendantSha,
+        CancellationToken ct)
+    {
+        var options = gitOptions.Value;
+        var mirrorPath = MirrorPath(repository);
+        try
+        {
+            await RunGitAsync(
+                options,
+                args =>
+                {
+                    args.Add("--git-dir");
+                    args.Add(mirrorPath);
+                    args.Add("merge-base");
+                    args.Add("--is-ancestor");
+                    args.Add(ancestorSha);
+                    args.Add(descendantSha);
+                },
+                ct);
+            return true;
+        }
+        catch (InvalidOperationException)
+        {
+            // Exit 1 means "not an ancestor"; exit 128 means the old commit is gone from the mirror, which is
+            // the same answer for a rewritten history.
+            return false;
+        }
+    }
+
+    private const string LogFormat = "%x1e%H%x1f%P%x1f%an%x1f%ae%x1f%aI%x1f%cI%x1f%s";
+
+    internal static List<GitCommitInfo> ParseLog(string log)
+    {
+        var commits = new List<GitCommitInfo>();
+        foreach (var chunk in log.Split('\u001e', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var lines = chunk.Split('\n');
+            var header = lines[0].Split('\u001f', 7);
+            if (header.Length < 7)
+            {
+                continue;
+            }
+
+            var files = new List<GitFileChange>();
+            foreach (var line in lines.Skip(1))
+            {
+                var file = ParseNameStatusLine(line);
+                if (file is not null)
+                {
+                    files.Add(file);
+                }
+            }
+
+            commits.Add(new GitCommitInfo(
+                header[0],
+                header[1].Split(' ', StringSplitOptions.RemoveEmptyEntries),
+                header[2],
+                header[3],
+                DateTimeOffset.Parse(header[4], System.Globalization.CultureInfo.InvariantCulture),
+                DateTimeOffset.Parse(header[5], System.Globalization.CultureInfo.InvariantCulture),
+                header[6],
+                files));
+        }
+
+        return commits;
+    }
+
+    internal static GitFileChange? ParseNameStatusLine(string line)
+    {
+        var parts = line.TrimEnd('\r').Split('\t');
+        if (parts.Length < 2)
+        {
+            return null;
+        }
+
+        var type = GitFileChangeTypes.FromStatus(parts[0]);
+        if (type is null)
+        {
+            return null;
+        }
+
+        return type is GitFileChangeType.Renamed or GitFileChangeType.Copied && parts.Length >= 3
+            ? new GitFileChange(parts[2], parts[1], type.Value)
+            : new GitFileChange(parts[1], null, type.Value);
+    }
+
     private static async Task ExtractTarArchive(byte[] archive, string destination, CancellationToken ct)
     {
         var tarPath = Path.Combine(destination, ".archive.tar");

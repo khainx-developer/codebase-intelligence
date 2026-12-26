@@ -20,6 +20,13 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<IValidateOptions<IngestionOptions>, IngestionOptionsValidator>();
 
+        services.AddOptions<ChangeDetectionOptions>()
+            .Bind(configuration.GetSection(ChangeDetectionOptions.SectionName))
+            .ValidateOnStart();
+
+        services.AddSingleton<IValidateOptions<ChangeDetectionOptions>, ChangeDetectionOptionsValidator>();
+        services.AddScoped<GitChangeDetectionService>();
+
         services.AddSingleton<IGitConnector, GitCliConnector>();
         services.AddScoped<IngestionPipeline>();
 

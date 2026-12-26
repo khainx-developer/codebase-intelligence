@@ -332,6 +332,179 @@ namespace CodebaseIntelligence.Infrastructure.Persistence.Migrations
                     b.ToTable("documents", (string)null);
                 });
 
+            modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.GitChangeCheckpoint", b =>
+                {
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RepositoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastProcessedSha")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("WorkspaceId", "RepositoryId");
+
+                    b.HasIndex("RepositoryId");
+
+                    b.ToTable("git_change_checkpoints", (string)null);
+                });
+
+            modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.GitCommit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AuthorEmail")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.Property<string>("AuthorName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("AuthoredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CommittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ParentShas")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<Guid>("RepositoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Sha")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkspaceId");
+
+                    b.HasIndex("RepositoryId", "Sha")
+                        .IsUnique();
+
+                    b.ToTable("git_commits", (string)null);
+                });
+
+            modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.GitCommitFileChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ChangeType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("CommitId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("OldPath")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("RepositoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RepositoryId");
+
+                    b.HasIndex("CommitId", "Path")
+                        .IsUnique();
+
+                    b.HasIndex("WorkspaceId", "RepositoryId");
+
+                    b.ToTable("git_commit_file_changes", (string)null);
+                });
+
+            modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.GitHubSource", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Owner")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("RepositoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RepositoryId");
+
+                    b.HasIndex("WorkspaceId", "RepositoryId")
+                        .IsUnique();
+
+                    b.ToTable("github_sources", (string)null);
+                });
+
+            modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.GitHubSyncCheckpoint", b =>
+                {
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RepositoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtCursor")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("WorkspaceId", "RepositoryId");
+
+                    b.HasIndex("RepositoryId");
+
+                    b.ToTable("github_sync_checkpoints", (string)null);
+                });
+
             modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.IngestionJob", b =>
                 {
                     b.Property<Guid>("Id")
@@ -607,6 +780,116 @@ namespace CodebaseIntelligence.Infrastructure.Persistence.Migrations
                     b.HasIndex("WorkspaceId", "RepositoryId", "Status");
 
                     b.ToTable("knowledge_versions", (string)null);
+                });
+
+            modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.PullRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Author")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("BaseRef")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CreatedAtSource")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("HeadRef")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("HeadSha")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("HtmlUrl")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<DateTimeOffset?>("MergedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("RepositoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("UpdatedAtSource")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkspaceId");
+
+                    b.HasIndex("RepositoryId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("pull_requests", (string)null);
+                });
+
+            modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.PullRequestCommit", b =>
+                {
+                    b.Property<Guid>("PullRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Sha")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid?>("GitCommitId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RepositoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("PullRequestId", "Sha");
+
+                    b.HasIndex("GitCommitId");
+
+                    b.HasIndex("WorkspaceId");
+
+                    b.HasIndex("RepositoryId", "Sha");
+
+                    b.ToTable("pull_request_commits", (string)null);
                 });
 
             modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.Relationship", b =>
@@ -1185,6 +1468,87 @@ namespace CodebaseIntelligence.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.GitChangeCheckpoint", b =>
+                {
+                    b.HasOne("CodebaseIntelligence.Domain.Knowledge.Repository", null)
+                        .WithMany()
+                        .HasForeignKey("RepositoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CodebaseIntelligence.Domain.Knowledge.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.GitCommit", b =>
+                {
+                    b.HasOne("CodebaseIntelligence.Domain.Knowledge.Repository", null)
+                        .WithMany()
+                        .HasForeignKey("RepositoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CodebaseIntelligence.Domain.Knowledge.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.GitCommitFileChange", b =>
+                {
+                    b.HasOne("CodebaseIntelligence.Domain.Knowledge.GitCommit", null)
+                        .WithMany()
+                        .HasForeignKey("CommitId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CodebaseIntelligence.Domain.Knowledge.Repository", null)
+                        .WithMany()
+                        .HasForeignKey("RepositoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CodebaseIntelligence.Domain.Knowledge.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.GitHubSource", b =>
+                {
+                    b.HasOne("CodebaseIntelligence.Domain.Knowledge.Repository", null)
+                        .WithMany()
+                        .HasForeignKey("RepositoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CodebaseIntelligence.Domain.Knowledge.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.GitHubSyncCheckpoint", b =>
+                {
+                    b.HasOne("CodebaseIntelligence.Domain.Knowledge.Repository", null)
+                        .WithMany()
+                        .HasForeignKey("RepositoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CodebaseIntelligence.Domain.Knowledge.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.IngestionJob", b =>
                 {
                     b.HasOne("CodebaseIntelligence.Domain.Knowledge.Repository", null)
@@ -1235,6 +1599,47 @@ namespace CodebaseIntelligence.Infrastructure.Persistence.Migrations
                     b.HasOne("CodebaseIntelligence.Domain.Knowledge.Repository", null)
                         .WithMany()
                         .HasForeignKey("RepositoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.PullRequest", b =>
+                {
+                    b.HasOne("CodebaseIntelligence.Domain.Knowledge.Repository", null)
+                        .WithMany()
+                        .HasForeignKey("RepositoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CodebaseIntelligence.Domain.Knowledge.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("CodebaseIntelligence.Domain.Knowledge.PullRequestCommit", b =>
+                {
+                    b.HasOne("CodebaseIntelligence.Domain.Knowledge.GitCommit", null)
+                        .WithMany()
+                        .HasForeignKey("GitCommitId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("CodebaseIntelligence.Domain.Knowledge.PullRequest", null)
+                        .WithMany()
+                        .HasForeignKey("PullRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CodebaseIntelligence.Domain.Knowledge.Repository", null)
+                        .WithMany()
+                        .HasForeignKey("RepositoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CodebaseIntelligence.Domain.Knowledge.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

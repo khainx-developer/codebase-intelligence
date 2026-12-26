@@ -34,6 +34,13 @@ public sealed class AppDbContext(
     public DbSet<JiraSource> JiraSources => Set<JiraSource>();
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<Section> Sections => Set<Section>();
+    public DbSet<GitCommit> GitCommits => Set<GitCommit>();
+    public DbSet<GitCommitFileChange> GitCommitFileChanges => Set<GitCommitFileChange>();
+    public DbSet<GitChangeCheckpoint> GitChangeCheckpoints => Set<GitChangeCheckpoint>();
+    public DbSet<PullRequest> PullRequests => Set<PullRequest>();
+    public DbSet<PullRequestCommit> PullRequestCommits => Set<PullRequestCommit>();
+    public DbSet<GitHubSource> GitHubSources => Set<GitHubSource>();
+    public DbSet<GitHubSyncCheckpoint> GitHubSyncCheckpoints => Set<GitHubSyncCheckpoint>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
         configurationBuilder.ConfigureKnowledgeConventions();
@@ -78,6 +85,20 @@ public sealed class AppDbContext(
         modelBuilder.Entity<Document>().HasQueryFilter(e =>
             ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
         modelBuilder.Entity<Section>().HasQueryFilter(e =>
+            ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
+        modelBuilder.Entity<GitCommit>().HasQueryFilter(e =>
+            ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
+        modelBuilder.Entity<GitCommitFileChange>().HasQueryFilter(e =>
+            ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
+        modelBuilder.Entity<GitChangeCheckpoint>().HasQueryFilter(e =>
+            ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
+        modelBuilder.Entity<PullRequest>().HasQueryFilter(e =>
+            ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
+        modelBuilder.Entity<PullRequestCommit>().HasQueryFilter(e =>
+            ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
+        modelBuilder.Entity<GitHubSource>().HasQueryFilter(e =>
+            ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
+        modelBuilder.Entity<GitHubSyncCheckpoint>().HasQueryFilter(e =>
             ScopedWorkspaceId == null || e.WorkspaceId == ScopedWorkspaceId);
     }
 }

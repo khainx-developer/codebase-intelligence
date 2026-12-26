@@ -30,6 +30,7 @@
     <ProjectReference Include="..\..\src\CodebaseIntelligence.Mcp\CodebaseIntelligence.Mcp.csproj" />
     <ProjectReference Include="..\..\src\CodebaseIntelligence.Infrastructure\CodebaseIntelligence.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\CodebaseIntelligence.Application\CodebaseIntelligence.Application.csproj" />
+    <ProjectReference Include="..\..\src\CodebaseIntelligence.Connectors.GitHub\CodebaseIntelligence.Connectors.GitHub.csproj" />
     <ProjectReference Include="..\..\src\CodebaseIntelligence.Connectors.Jira\CodebaseIntelligence.Connectors.Jira.csproj" />
     <ProjectReference Include="..\..\src\CodebaseIntelligence.Connectors.Documents\CodebaseIntelligence.Connectors.Documents.csproj" />
     <ProjectReference Include="..\..\src\CodebaseIntelligence.Ingestion\CodebaseIntelligence.Ingestion.csproj" />

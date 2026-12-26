@@ -176,3 +176,29 @@ public readonly record struct JiraSourceId(Guid Value)
 
     public override string ToString() => Value.ToString();
 }
+
+/// <summary>Deterministic: the same value as <see cref="LinkSourceIds.ForCommit"/>, so link evidence and the row agree.</summary>
+public readonly record struct GitCommitId(Guid Value)
+{
+    public static GitCommitId For(RepositoryId repository, string sha) =>
+        new(LinkSourceIds.ForCommit(repository.ToString(), sha));
+
+    public override string ToString() => Value.ToString();
+}
+
+/// <summary>Deterministic: the same value as <see cref="LinkSourceIds.ForPullRequest"/>.</summary>
+public readonly record struct PullRequestId(Guid Value)
+{
+    public static PullRequestId For(RepositoryId repository, int number) =>
+        new(LinkSourceIds.ForPullRequest(repository.ToString(), number));
+
+    public override string ToString() => Value.ToString();
+}
+
+/// <summary>A configured GitHub source for one repository. Random: its secret is keyed by it.</summary>
+public readonly record struct GitHubSourceId(Guid Value)
+{
+    public static GitHubSourceId New() => new(Guid.CreateVersion7());
+
+    public override string ToString() => Value.ToString();
+}

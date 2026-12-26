@@ -14,6 +14,7 @@
   <ItemGroup>
     <ProjectReference Include="..\CodebaseIntelligence.Application\CodebaseIntelligence.Application.csproj" />
     <ProjectReference Include="..\CodebaseIntelligence.Infrastructure\CodebaseIntelligence.Infrastructure.csproj" />
+    <ProjectReference Include="..\CodebaseIntelligence.Connectors.GitHub\CodebaseIntelligence.Connectors.GitHub.csproj" />
     <ProjectReference Include="..\CodebaseIntelligence.Connectors.Jira\CodebaseIntelligence.Connectors.Jira.csproj" />
     <ProjectReference Include="..\CodebaseIntelligence.Connectors.Documents\CodebaseIntelligence.Connectors.Documents.csproj" />
     <ProjectReference Include="..\CodebaseIntelligence.Knowledge\CodebaseIntelligence.Knowledge.csproj" />
