@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
 # Runs the whole stack in Docker: Postgres, TEI, API, Worker and the web app.
 #
-#   scripts/release.sh up        build the images and start everything, then wait until the API answers
-#   scripts/release.sh down      stop the stack (data volumes are kept)
-#   scripts/release.sh status    show the containers
-#   scripts/release.sh logs      follow the logs
+#   scripts/docker.sh up        build the images and start everything, then wait until the API answers
+#   scripts/docker.sh down      stop the stack (data volumes are kept)
+#   scripts/docker.sh status    show the containers
+#   scripts/docker.sh logs      follow the logs
 #
 # Settings come from .env in the repository root (copy .env.example and fill it in). It is git-ignored.
 # Required: ADMIN_KEY_HASH, the SHA-256 hex (64 characters) of the admin secret.
 #
-# Development does not use this script. scripts/development.sh starts only Postgres and TEI, and the API,
-# Worker and web app run on the host.
+# To run the API, Worker and web app on this machine instead, use scripts/host.sh.
 
 set -euo pipefail
 
@@ -61,7 +60,7 @@ cmd_up() {
     fi
     sleep 1
   done
-  die "the API did not answer at $API_URL/health within 180s; see: scripts/release.sh logs"
+  die "the API did not answer at $API_URL/health within 180s; see: scripts/docker.sh logs"
 }
 
 cmd_down() {
@@ -81,5 +80,5 @@ case "${1:-}" in
   down) cmd_down ;;
   status) cmd_status ;;
   logs) cmd_logs ;;
-  *) die "usage: scripts/release.sh up|down|status|logs" ;;
+  *) die "usage: scripts/docker.sh up|down|status|logs" ;;
 esac

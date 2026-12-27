@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Local development: starts only Postgres and TEI in Docker. Run the API, Worker and web app yourself
-# with dotnet run and npm run dev. For the whole stack in Docker, use scripts/release.sh.
+# Starts only Postgres in Docker, for development. Run the API, Worker and web app from your IDE or with dotnet run.
 #
-#   scripts/development.sh start    start Postgres and TEI (bge-small-en-v1.5) and wait until both are healthy
-#   scripts/development.sh stop     stop Postgres and TEI (containers and data are kept)
-#   scripts/development.sh status   show Postgres and TEI
+#   scripts/development.sh up       start Postgres and wait until it is healthy
+#   scripts/development.sh down     stop Postgres (the data is kept)
+#   scripts/development.sh status   show Postgres
+#
+# Postgres listens on localhost:5432 (user ci, database codebase_intelligence), which the appsettings already use.
+# For the whole release mode, use scripts/docker.sh or scripts/host.sh.
 
 set -euo pipefail
 
@@ -13,33 +15,22 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 log() { printf '%s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
-compose() { (cd "$ROOT" && docker compose --profile tei "$@"); }
+compose() { (cd "$ROOT" && docker compose "$@"); }
+
+command -v docker >/dev/null || die "docker is not on PATH"
 
 case "${1:-}" in
-  start)
-    command -v docker >/dev/null || die "docker is not on PATH"
-    log "Starting Postgres and TEI..."
-    compose up -d --wait postgres tei || die "Postgres or TEI did not become healthy; see: docker compose ps"
-    log ""
-    log "Ready:"
-    log "  Postgres  localhost:5432"
-    log "  TEI       http://localhost:8080  (bge-small-en-v1.5)"
-    log "  Next      run the API, Worker and web app, with Embedding__Provider=tei to use TEI"
+  up)
+    compose up -d --wait postgres || die "Postgres did not become healthy; see: docker compose ps"
+    log "Postgres is ready at localhost:5432 (database codebase_intelligence, user ci)"
     ;;
-  stop)
-    command -v docker >/dev/null || die "docker is not on PATH"
-    compose stop postgres tei
+  down)
+    compose stop postgres
     ;;
   status)
-    command -v docker >/dev/null || die "docker is not on PATH"
-    compose ps postgres tei
-    if curl -fsS -o /dev/null --max-time 2 http://localhost:8080/health; then
-      log "TEI health: OK"
-    else
-      log "TEI health: not answering"
-    fi
+    compose ps postgres
     ;;
   *)
-    die "usage: scripts/development.sh start | stop | status"
+    die "usage: scripts/development.sh up|down|status"
     ;;
 esac

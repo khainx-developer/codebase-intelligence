@@ -11,3 +11,4 @@ appsettings.*.local.json
 .claude/settings.local.json
 data/
 .dev/
+docker-compose.override.yml
