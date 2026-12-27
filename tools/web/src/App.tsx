@@ -14,6 +14,8 @@ export function App() {
   const [signingIn, setSigningIn] = useState(false);
   const [signInError, setSignInError] = useState<string | null>(null);
   const [workspace, setWorkspace] = useState<WorkspaceDto | null>(null);
+  // One workspace key per workspace, kept in memory only (SEC-3), so opening another workspace and back keeps it.
+  const [workspaceKeys, setWorkspaceKeys] = useState<Record<string, string>>({});
 
   // SEC-6: every request goes to the same-origin /api path, which the dev proxy forwards to the API.
   const adminClient = useMemo(
@@ -43,6 +45,7 @@ export function App() {
 
   function signOut() {
     setSession(EMPTY_SESSION);
+    setWorkspaceKeys({});
     setWorkspace(null);
     setSignInError(null);
   }
@@ -83,11 +86,12 @@ export function App() {
             key={idOf(workspace.id)}
             workspace={workspace}
             adminClient={adminClient}
-            workspaceKey={session.workspaceKey}
-            onWorkspaceKey={(key) => setSession((current) => ({ ...current, workspaceKey: key }))}
+            workspaceKey={workspaceKeys[idOf(workspace.id)] ?? ""}
+            onWorkspaceKey={(key) =>
+              setWorkspaceKeys((current) => ({ ...current, [idOf(workspace.id)]: key }))
+            }
             onBack={() => {
               setWorkspace(null);
-              setSession((current) => ({ ...current, workspaceKey: "" }));
             }}
           />
         ) : (
@@ -96,7 +100,6 @@ export function App() {
             <WorkspacePanel
               adminClient={adminClient}
               onOpen={(next) => {
-                setSession((current) => ({ ...current, workspaceKey: "" }));
                 setWorkspace(next);
               }}
             />

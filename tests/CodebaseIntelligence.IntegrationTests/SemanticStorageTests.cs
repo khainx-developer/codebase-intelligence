@@ -60,7 +60,7 @@ public sealed class SemanticStorageTests(PostgresFixture postgres)
             c.ContentHash,
             host.Embeddings.Model,
             vectors[i])).ToList();
-        await host.IndexStore.UpsertEmbeddingsAsync(writes, host.Embeddings.Dimension, Ct);
+        await host.IndexStore.UpsertEmbeddingsAsync(writes, host.Embeddings.Dimension, host.Embeddings.Model, Ct);
 
         var queryVector = (await host.Embeddings.EmbedAsync(["gamma widget orchestra"], Ct))[0];
         var hits = await host.ChunkSearch.SearchVectorAsync(
@@ -114,7 +114,7 @@ public sealed class SemanticStorageTests(PostgresFixture postgres)
 
         var bad = new ChunkEmbeddingWrite(chunkId, ws, repo, SymbolChunker.Hash(text), host.Embeddings.Model, new float[10]);
         var ex = await Assert.ThrowsAsync<ArgumentException>(() =>
-            host.IndexStore.UpsertEmbeddingsAsync([bad], host.Embeddings.Dimension, Ct));
+            host.IndexStore.UpsertEmbeddingsAsync([bad], host.Embeddings.Dimension, host.Embeddings.Model, Ct));
         Assert.Contains("dimension", ex.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(await host.Db.ChunkEmbeddings.IgnoreQueryFilters().Where(e => e.ChunkId == chunkId).ToListAsync(Ct));
     }

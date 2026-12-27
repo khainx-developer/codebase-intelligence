@@ -32,13 +32,14 @@ public sealed class KnowledgeIndexerTests
         var embedding = new FakeEmbedding();
         var indexer = new KnowledgeIndexer(
             store,
-            embedding,
+            new ChunkEmbeddingService(store, embedding, Options.Create(new EmbeddingOptions()), NullLogger<ChunkEmbeddingService>.Instance),
             new CodebaseIntelligence.Knowledge.Redaction.SecretRedactor(),
             new FakeSummaries(),
             new SummaryDraftValidator(),
             new FakeInterpretations(),
             new FakeArtifacts(fileHash, pem),
             Options.Create(new ChunkingOptions { MaxChunkChars = 60 }),
+            Options.Create(new EmbeddingOptions()),
             TimeProvider.System,
             NullLogger<KnowledgeIndexer>.Instance);
         store.Symbols =
@@ -50,6 +51,7 @@ public sealed class KnowledgeIndexerTests
 
         Assert.True(pem.Length > 60, "the raw key must exceed the chunk limit so the old split-then-redact order would break it");
         Assert.All(store.UpsertedChunks, c => Assert.DoesNotContain("MIIEBODY", c.Text, StringComparison.Ordinal));
+        Assert.NotEmpty(embedding.Seen);
         Assert.All(embedding.Seen, t => Assert.DoesNotContain("MIIEBODY", t, StringComparison.Ordinal));
     }
 
@@ -64,13 +66,14 @@ public sealed class KnowledgeIndexerTests
         var interpretations = new FakeInterpretations();
         var indexer = new KnowledgeIndexer(
             store,
-            new FakeEmbedding(),
+            new ChunkEmbeddingService(store, new FakeEmbedding(), Options.Create(new EmbeddingOptions()), NullLogger<ChunkEmbeddingService>.Instance),
             redactor,
             summaries,
             new SummaryDraftValidator(),
             interpretations,
             artifacts,
             Options.Create(new ChunkingOptions { MaxChunkChars = 8000 }),
+            Options.Create(new EmbeddingOptions()),
             TimeProvider.System,
             NullLogger<KnowledgeIndexer>.Instance);
 
@@ -110,8 +113,57 @@ public sealed class KnowledgeIndexerTests
         Assert.Single(interpretations.Upserted);
     }
 
+    [Fact]
+    public async Task Repository_without_stored_source_content_is_skipped()
+    {
+        var store = new FakeStore();
+        var embedding = new FakeEmbedding();
+        var logger = new CapturingLogger();
+        var indexer = new KnowledgeIndexer(
+            store,
+            new ChunkEmbeddingService(store, embedding, Options.Create(new EmbeddingOptions()), NullLogger<ChunkEmbeddingService>.Instance),
+            new CodebaseIntelligence.Knowledge.Redaction.SecretRedactor(),
+            new FakeSummaries(),
+            new SummaryDraftValidator(),
+            new FakeInterpretations(),
+            new FakeArtifacts("unused", string.Empty),
+            Options.Create(new ChunkingOptions { MaxChunkChars = 8000 }),
+            Options.Create(new EmbeddingOptions()),
+            TimeProvider.System,
+            logger);
+        store.Symbols =
+        [
+            new(Symbol, SymbolKind.Class, "Svc", "App.Svc", File, "App.cs", "sha", 1, 2, null),
+        ];
+
+        await indexer.IndexRepositoryAsync(new RepositoryToIndex(Workspace, Repository, 7, "sha"), CancellationToken.None);
+
+        Assert.Empty(embedding.Seen);
+        Assert.Equal(0, store.FindChunksNeedingEmbeddingCalls);
+        Assert.Empty(logger.Messages);
+    }
+
+    private sealed class CapturingLogger : Microsoft.Extensions.Logging.ILogger<KnowledgeIndexer>
+    {
+        public List<string> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            Microsoft.Extensions.Logging.LogLevel logLevel,
+            Microsoft.Extensions.Logging.EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter) => Messages.Add(formatter(state, exception));
+    }
+
     private sealed class FakeStore : IKnowledgeIndexStore
     {
+        public int FindChunksNeedingEmbeddingCalls { get; private set; }
+
         public IReadOnlyList<ChunkableSymbol> Symbols { get; set; } = [];
         public List<SourceChunk> UpsertedChunks { get; private set; } = [];
 
@@ -130,11 +182,23 @@ public sealed class KnowledgeIndexerTests
             return Task.CompletedTask;
         }
 
-        public Task<IReadOnlyList<ChunkId>> FindChunksNeedingEmbeddingAsync(RepositoryId repo, string model, CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<ChunkId>>([]);
+        public Task<IReadOnlyList<ChunkId>> FindChunksNeedingEmbeddingAsync(RepositoryId repo, string model, CancellationToken ct)
+        {
+            FindChunksNeedingEmbeddingCalls++;
+            return Task.FromResult<IReadOnlyList<ChunkId>>(UpsertedChunks.Select(c => c.Id).ToList());
+        }
 
-        public Task UpsertEmbeddingsAsync(IReadOnlyList<ChunkEmbeddingWrite> rows, int dimension, CancellationToken ct) =>
-            Task.CompletedTask;
+        public Task<IReadOnlyList<RepositoryId>> FindRepositoriesNeedingEmbeddingAsync(string model, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<IReadOnlyList<ChunkForEmbedding>> GetChunksForEmbeddingAsync(RepositoryId repo, IReadOnlyList<ChunkId> ids, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<ChunkForEmbedding>>(UpsertedChunks
+                .Where(c => ids.Contains(c.Id))
+                .Select(c => new ChunkForEmbedding(c.Id, c.WorkspaceId, c.RepositoryId, c.Text, c.ContentHash))
+                .ToList());
+
+        public Task<int> UpsertEmbeddingsAsync(IReadOnlyList<ChunkEmbeddingWrite> rows, int dimension, string configuredModel, CancellationToken ct) =>
+            Task.FromResult(0);
     }
 
     private sealed class FakeArtifacts(string hash, string content) : IArtifactStore

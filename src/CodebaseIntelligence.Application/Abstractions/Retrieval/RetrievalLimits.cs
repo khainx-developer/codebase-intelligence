@@ -12,6 +12,7 @@ public static class RetrievalLimits
     public const int DefaultTokenBudget = 2000;
     public const int MaxTokenBudget = 8000;
     public const int CharsPerToken = 4;
+    /// <summary>Default vector similarity floor, tuned for the hashing provider. Other providers override <c>IEmbeddingProvider.MinSimilarity</c>.</summary>
     public const double MinVectorSimilarity = 0.15;
     public const int MaxArchitectureModules = 100;
 }

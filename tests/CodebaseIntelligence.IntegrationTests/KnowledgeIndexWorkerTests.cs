@@ -34,7 +34,7 @@ public sealed class KnowledgeIndexWorkerTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task Embedding_failure_does_not_block_a_retry_with_working_provider()
+    public async Task Embedding_outage_does_not_fail_the_run_and_a_later_backfill_writes_vectors()
     {
         using var fixture = new GitFixtureRepo();
         SemanticFixtures.WritePaymentsRepository(fixture);
@@ -52,13 +52,14 @@ public sealed class KnowledgeIndexWorkerTests(PostgresFixture postgres)
         await KnowledgeTestServices.RunIngestionSuccessAsync(host, ws, repoId, sha, Ct);
         Assert.Equal(IngestionJobStatus.Succeeded, await JobStatusAsync(host, repoId));
 
-        await Assert.ThrowsAsync<EmbeddingUnavailableException>(() => SimulateWorkerPassAsync(host, Ct));
+        await SimulateWorkerPassAsync(host, Ct);
+        Assert.True(await host.Db.SourceChunks.IgnoreQueryFilters().AnyAsync(c => c.RepositoryId == repoId, Ct));
+        Assert.False(
+            await host.Db.ChunkEmbeddings.IgnoreQueryFilters().AnyAsync(e => e.RepositoryId == repoId, Ct));
+        Assert.Contains(repoId, await host.IndexStore.FindRepositoriesNeedingEmbeddingAsync(failing.Model, Ct));
+
         failing.AllowReal = true;
-        var published = await host.Db.KnowledgeVersions.IgnoreQueryFilters().AsNoTracking()
-            .SingleAsync(v => v.RepositoryId == repoId && v.Status == KnowledgeVersionStatus.Published, Ct);
-        await host.Indexer.IndexRepositoryAsync(
-            new RepositoryToIndex(ws, repoId, published.Number, published.CommitSha),
-            Ct);
+        await host.Scope.ServiceProvider.GetRequiredService<ChunkEmbeddingService>().EmbedMissingAsync(repoId, Ct);
 
         Assert.True(
             await host.Db.ChunkEmbeddings.IgnoreQueryFilters().AnyAsync(e => e.RepositoryId == repoId, Ct));

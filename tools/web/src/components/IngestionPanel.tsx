@@ -91,14 +91,16 @@ export function IngestionPanel({
   return (
     <Section title="Ingestion">
       <p className="hint">
-        Jobs stay Queued until the Worker is running. Status updates every 5 seconds until the job finishes.
+        Index and embed queues an ingestion job. Once it stores the chunks, the Worker fills in their embeddings
+        in the background, so keep the Worker running. Jobs stay Queued until the Worker is running. Status
+        updates every 5 seconds until the job finishes.
       </p>
       <form onSubmit={start}>
         <Field label="Full commit SHA (empty = latest on the default branch)">
           <input value={commitSha} onChange={(event) => setCommitSha(event.target.value)} spellCheck={false} />
         </Field>
         <button type="submit" disabled={busy}>
-          Start ingestion
+          Index and embed
         </button>
       </form>
       <ErrorText message={error} />
