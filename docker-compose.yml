@@ -4,7 +4,7 @@ services:
     image: pgvector/pgvector:pg17
     environment:
       POSTGRES_USER: ci
-      POSTGRES_PASSWORD: ci_dev_password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ci_dev_password}
       POSTGRES_DB: codebase_intelligence
     ports:
       - "5432:5432"
@@ -15,5 +15,76 @@ services:
       interval: 5s
       retries: 10
 
+  # Local embedding server. Development: scripts/development.sh start, then run the API/Worker
+  # on the host with Embedding__Provider=tei (the default stays hashing).
+  # Release: started by the release profile below, and the API/Worker containers use it by default.
+  # On aarch64 hosts use the cpu-arm64-1.10 tag. 64 x 512 tokens needs --max-batch-tokens >= 32768 (server default 16384).
+  tei:
+    container_name: codebase-intelligence-tei
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.10
+    profiles: ["tei", "release"]
+    command: ["--model-id", "BAAI/bge-small-en-v1.5", "--max-client-batch-size", "64", "--max-batch-tokens", "32768", "--auto-truncate"]
+    ports:
+      - "8080:80"
+    volumes:
+      - teidata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:80/health || exit 1"]
+      interval: 10s
+      retries: 30
+      start_period: 30s
+
+  # Release stack: docker compose --profile release up -d --build, or scripts/release.sh up.
+  # Development keeps running Postgres alone, and the API, Worker and web app run on the host.
+  api:
+    container_name: codebase-intelligence-api
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    profiles: ["release"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      Database__ConnectionString: Host=postgres;Port=5432;Database=codebase_intelligence;Username=ci;Password=${POSTGRES_PASSWORD:-ci_dev_password}
+      Auth__AdminKeyHash: ${ADMIN_KEY_HASH:-}
+      Embedding__Provider: tei
+      Embedding__Tei__BaseUrl: http://tei:80
+      Embedding__Tei__Model: BAAI/bge-small-en-v1.5
+    volumes:
+      - appdata:/app/data
+    ports:
+      - "5088:8080"
+
+  worker:
+    container_name: codebase-intelligence-worker
+    build:
+      context: .
+      dockerfile: docker/worker.Dockerfile
+    profiles: ["release"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      Database__ConnectionString: Host=postgres;Port=5432;Database=codebase_intelligence;Username=ci;Password=${POSTGRES_PASSWORD:-ci_dev_password}
+      Embedding__Provider: tei
+      Embedding__Tei__BaseUrl: http://tei:80
+      Embedding__Tei__Model: BAAI/bge-small-en-v1.5
+    volumes:
+      - appdata:/app/data
+
+  web:
+    container_name: codebase-intelligence-web
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    profiles: ["release"]
+    depends_on:
+      - api
+    ports:
+      - "5173:80"
+
 volumes:
   pgdata:
+  teidata:
+  appdata:

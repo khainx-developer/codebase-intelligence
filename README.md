@@ -73,6 +73,36 @@ dotnet test --solution CodebaseIntelligence.slnx
 
 `dotnet test` fails, rather than skipping, when Node 22+, the analyzer's `node_modules`, or Docker is unavailable.
 
+### Development (Postgres and TEI in Docker, apps on the host)
+
+`scripts/development.sh start` starts only Postgres and TEI (bge-small-en-v1.5) in Docker. Run the API, Worker and web app yourself:
+
+```bash
+export ADMIN_KEY_HASH=<64-character SHA-256 of the admin secret>
+export Embedding__Provider=tei                        # or leave it unset to use hashing
+dotnet run --project src/CodebaseIntelligence.Api
+dotnet run --project src/CodebaseIntelligence.Worker  # in a second terminal
+npm run dev --prefix tools/web                        # in a third terminal, UI on http://localhost:5173
+```
+
+`scripts/development.sh stop` stops Postgres and TEI and keeps their data.
+
+### Release (everything in Docker)
+
+Runs Postgres, TEI (bge-small-en-v1.5), the API, the Worker and the web app from a fresh clone:
+
+```bash
+cp .env.example .env                                 # then set ADMIN_KEY_HASH
+printf '%s' 'your-admin-secret' | sha256sum          # the 64-character hash goes in ADMIN_KEY_HASH
+scripts/release.sh up                                 # builds the images, starts the stack, waits for the API
+```
+
+- Web app: http://localhost:5173 (sign in with the admin secret). API: http://localhost:5088.
+- `scripts/release.sh down` stops the stack and keeps the data volumes. `status` and `logs` show what is running.
+- The first `up` downloads the TEI model and builds the images, which takes a while.
+- Repositories must be registered by git URL. Folders on the host are not visible inside the containers.
+- The API and Worker always use TEI in this mode. The GPU is not used unless you switch to a CUDA TEI image.
+
 ## Status
 
 The project is built in milestones. See [docs/plan.md](docs/plan.md) for what is complete and what is in progress.

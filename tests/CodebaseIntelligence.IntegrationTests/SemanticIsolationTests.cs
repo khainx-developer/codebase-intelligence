@@ -130,7 +130,7 @@ public sealed class SemanticIsolationTests(PostgresFixture postgres)
             c.ContentHash,
             host.Embeddings.Model,
             vectors[i])).ToList();
-        await host.IndexStore.UpsertEmbeddingsAsync(writes, host.Embeddings.Dimension, ct);
+        await host.IndexStore.UpsertEmbeddingsAsync(writes, host.Embeddings.Dimension, host.Embeddings.Model, ct);
 
         host.Db.AiInterpretations.Add(new AiInterpretation
         {

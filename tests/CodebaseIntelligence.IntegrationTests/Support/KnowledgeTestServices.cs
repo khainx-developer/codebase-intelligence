@@ -42,7 +42,7 @@ internal sealed record KnowledgeTestServices(
 {
     public async ValueTask DisposeAsync() => await Scope.DisposeAsync();
 
-    public static KnowledgeTestServices Create(string postgresConnectionString, string fixturePath, Action<IServiceCollection>? configure = null)
+    public static KnowledgeTestServices Create(string postgresConnectionString, string fixturePath, Action<IServiceCollection>? configure = null, IReadOnlyDictionary<string, string?>? extraConfiguration = null)
     {
         var mirror = Path.Combine(Path.GetTempPath(), "ci-know-" + Guid.NewGuid().ToString("N"));
         var values = new Dictionary<string, string?>
@@ -59,6 +59,11 @@ internal sealed record KnowledgeTestServices(
             ["Ingestion:PollInterval"] = "00:00:01",
             ["Ingestion:LeaseTimeout"] = "00:01:00",
         };
+
+        foreach (var (key, value) in extraConfiguration ?? new Dictionary<string, string?>())
+        {
+            values[key] = value;
+        }
 
         var config = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
         var services = new ServiceCollection();

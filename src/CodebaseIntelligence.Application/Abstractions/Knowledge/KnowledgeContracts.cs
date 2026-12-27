@@ -25,6 +25,13 @@ public sealed record ChunkableFile(
     string? ArtifactSha256,
     SourceLanguage Language);
 
+public sealed record ChunkForEmbedding(
+    ChunkId ChunkId,
+    WorkspaceId WorkspaceId,
+    RepositoryId RepositoryId,
+    string Text,
+    string ContentHash);
+
 public sealed record ChunkEmbeddingWrite(
     ChunkId ChunkId,
     WorkspaceId WorkspaceId,

@@ -4,6 +4,7 @@ using CodebaseIntelligence.Application.Abstractions.Knowledge;
 using CodebaseIntelligence.Domain.Common;
 using CodebaseIntelligence.Domain.Knowledge;
 using CodebaseIntelligence.Knowledge.Chunking;
+using CodebaseIntelligence.Knowledge.Embedding;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -11,13 +12,14 @@ namespace CodebaseIntelligence.Knowledge.Indexing;
 
 internal sealed class KnowledgeIndexer(
     IKnowledgeIndexStore store,
-    IEmbeddingProvider embeddingProvider,
+    ChunkEmbeddingService embeddingService,
     ISecretRedactor redactor,
     ISummaryGenerator summaryGenerator,
     ISummaryDraftValidator summaryValidator,
     IInterpretationStore interpretationStore,
     IArtifactStore artifacts,
     IOptions<ChunkingOptions> chunkingOptions,
+    IOptions<EmbeddingOptions> embeddingOptions,
     TimeProvider time,
     ILogger<KnowledgeIndexer> logger)
 {
@@ -25,6 +27,14 @@ internal sealed class KnowledgeIndexer(
     {
         var symbols = await store.GetChunkableSymbolsAsync(repo.RepositoryId, repo.PublishedVersion, ct);
         var files = await store.GetMarkdownFilesAsync(repo.RepositoryId, repo.PublishedVersion, ct);
+        if ((symbols.Count > 0 || files.Count > 0)
+            && symbols.All(s => s.ArtifactSha256 is null)
+            && files.All(f => f.ArtifactSha256 is null))
+        {
+            // Nothing was stored for this repository, so there is no text to chunk or embed.
+            return;
+        }
+
         var pathToHash = symbols
             .GroupBy(s => s.Path, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.First().ArtifactSha256, StringComparer.Ordinal);
@@ -50,7 +60,7 @@ internal sealed class KnowledgeIndexer(
             fileLines[path] = redactor.RedactLines(content.Replace("\r\n", "\n").Split('\n'));
         }
 
-        var maxChars = chunkingOptions.Value.MaxChunkChars;
+        var maxChars = chunkingOptions.Value.EffectiveMaxChunkChars(embeddingOptions.Value.IsTei);
         var chunks = new List<SourceChunk>();
         chunks.AddRange(SymbolChunker.Chunk(
             repo.WorkspaceId,
@@ -96,55 +106,14 @@ internal sealed class KnowledgeIndexer(
 
         await store.UpsertChunksAsync(repo.RepositoryId, repo.PublishedVersion, chunks, ct);
 
-        var needEmbed = await store.FindChunksNeedingEmbeddingAsync(repo.RepositoryId, embeddingProvider.Model, ct);
-        if (needEmbed.Count > 0)
+        try
         {
-            var texts = new List<string>(needEmbed.Count);
-            var chunkById = chunks.ToDictionary(c => c.Id);
-            foreach (var id in needEmbed)
-            {
-                if (!chunkById.TryGetValue(id, out var chunk))
-                {
-                    continue;
-                }
-
-                if (chunk.EndLine - chunk.StartLine + 1 < 1)
-                {
-                    continue;
-                }
-
-                texts.Add(chunk.Text);
-            }
-
-            if (texts.Count > 0)
-            {
-                var vectors = await embeddingProvider.EmbedAsync(texts, ct);
-                var writes = new List<ChunkEmbeddingWrite>();
-                var idx = 0;
-                foreach (var id in needEmbed)
-                {
-                    if (!chunkById.TryGetValue(id, out var chunk))
-                    {
-                        continue;
-                    }
-
-                    if (chunk.EndLine - chunk.StartLine + 1 < 1)
-                    {
-                        continue;
-                    }
-
-                    writes.Add(new ChunkEmbeddingWrite(
-                        id,
-                        repo.WorkspaceId,
-                        repo.RepositoryId,
-                        chunk.ContentHash,
-                        embeddingProvider.Model,
-                        vectors[idx]));
-                    idx++;
-                }
-
-                await store.UpsertEmbeddingsAsync(writes, embeddingProvider.Dimension, ct);
-            }
+            await embeddingService.EmbedMissingAsync(repo.RepositoryId, ct);
+        }
+        catch (EmbeddingUnavailableException ex)
+        {
+            // The backfill worker embeds the remaining chunks once the model server is back.
+            logger.LogWarning(ex, "Embedding unavailable for repository {RepositoryId}; chunks are stored without vectors", repo.RepositoryId);
         }
 
         var summaryInput = new SummaryInput(

@@ -51,6 +51,47 @@ public sealed class HybridRetrieverTests
         Assert.Contains(warnings, w => w.Contains("vector search unavailable", StringComparison.OrdinalIgnoreCase));
     }
 
+    [Fact]
+    public async Task RetrieveAsync_embeds_the_question_through_the_query_path_only()
+    {
+        var provider = new RecordingEmbedding();
+        var retriever = new HybridRetriever(new FakeReader(), new FakeChunkSearch(), new FakeGraph(), provider);
+
+        await retriever.RetrieveAsync(Workspace, "how does billing work", new ChunkScope(null, null, null), 5, 0, CancellationToken.None);
+
+        Assert.Equal(["how does billing work"], provider.QueryCalls);
+        Assert.Equal(0, provider.EmbedCalls);
+    }
+
+    [Fact]
+    public async Task RetrieveAsync_passes_the_provider_similarity_floor_to_vector_search()
+    {
+        var provider = new RecordingEmbedding();
+        var search = new FakeChunkSearch();
+        var retriever = new HybridRetriever(new FakeReader(), search, new FakeGraph(), provider);
+
+        await retriever.RetrieveAsync(Workspace, "how does billing work", new ChunkScope(null, null, null), 5, 0, CancellationToken.None);
+
+        Assert.Equal(0.62, search.MinSimilarity);
+        Assert.Equal("recording", search.Model);
+    }
+
+    [Fact]
+    public async Task RetrieveAsync_keeps_hits_returned_by_the_vector_store()
+    {
+        var chunkId = new ChunkId(Guid.NewGuid());
+        var search = new FakeChunkSearch
+        {
+            VectorHits = [new ChunkHit(chunkId, null, Repository, "App.cs", "sha", 1, 5, "snippet", 1, 0.9f)],
+        };
+        var retriever = new HybridRetriever(new FakeReader(), search, new FakeGraph(), new RecordingEmbedding());
+
+        var (hits, warnings) = await retriever.RetrieveAsync(Workspace, "how does billing work", new ChunkScope(null, null, null), 5, 0, CancellationToken.None);
+
+        Assert.Empty(warnings);
+        Assert.Contains(hits, h => h.ChunkId == chunkId && h.Strategies.Contains("vector"));
+    }
+
     private static SymbolHit SymbolHit(SymbolId id, string qualified) =>
         new(id, Repository, "CustomerService", qualified, SymbolKind.Class, "App.cs", "sha", 1, 20, 1, 0.9f);
 
@@ -79,6 +120,10 @@ public sealed class HybridRetrieverTests
 
     private sealed class FakeChunkSearch : IChunkSearchStore
     {
+        public IReadOnlyList<ChunkHit> VectorHits { get; init; } = [];
+        public double? MinSimilarity { get; private set; }
+        public string? Model { get; private set; }
+
         public Task<IReadOnlyList<ChunkHit>> SearchFtsAsync(WorkspaceId ws, ChunkScope scope, string tsQuery, int limit, CancellationToken ct) =>
             Task.FromResult<IReadOnlyList<ChunkHit>>([]);
 
@@ -89,8 +134,12 @@ public sealed class HybridRetrieverTests
             string model,
             double minSimilarity,
             int limit,
-            CancellationToken ct) =>
-            Task.FromResult<IReadOnlyList<ChunkHit>>([]);
+            CancellationToken ct)
+        {
+            MinSimilarity = minSimilarity;
+            Model = model;
+            return Task.FromResult(VectorHits);
+        }
     }
 
     private sealed class FakeGraph : IGraphReader
@@ -106,5 +155,26 @@ public sealed class HybridRetrieverTests
 
         public Task<IReadOnlyList<float[]>> EmbedAsync(IReadOnlyList<string> texts, CancellationToken ct) =>
             throw new EmbeddingUnavailableException("down");
+    }
+
+    private sealed class RecordingEmbedding : IEmbeddingProvider
+    {
+        public List<string> QueryCalls { get; } = [];
+        public int EmbedCalls { get; private set; }
+        public string Model => "recording";
+        public int Dimension => EmbeddingOptions.RequiredDimension;
+        public double MinSimilarity => 0.62;
+
+        public Task<IReadOnlyList<float[]>> EmbedAsync(IReadOnlyList<string> texts, CancellationToken ct)
+        {
+            EmbedCalls++;
+            return Task.FromResult<IReadOnlyList<float[]>>(texts.Select(_ => new float[Dimension]).ToList());
+        }
+
+        public Task<float[]> EmbedQueryAsync(string question, CancellationToken ct)
+        {
+            QueryCalls.Add(question);
+            return Task.FromResult(new float[Dimension]);
+        }
     }
 }

@@ -121,7 +121,7 @@ internal sealed class KnowledgeIndexStore(AppDbContext db, TimeProvider time) : 
     public async Task<IReadOnlyList<ChunkId>> FindChunksNeedingEmbeddingAsync(RepositoryId repo, string model, CancellationToken ct)
     {
         var chunks = await db.SourceChunks.IgnoreQueryFilters()
-            .Where(c => c.RepositoryId == repo && c.ValidToVersion == null)
+            .Where(c => c.RepositoryId == repo && c.ValidToVersion == null && c.EndLine >= c.StartLine && c.Text.Trim() != "")
             .Select(c => new { c.Id, c.ContentHash })
             .ToListAsync(ct);
         var embeddings = await db.ChunkEmbeddings.IgnoreQueryFilters()
@@ -135,19 +135,45 @@ internal sealed class KnowledgeIndexStore(AppDbContext db, TimeProvider time) : 
             .ToList();
     }
 
-    public async Task UpsertEmbeddingsAsync(IReadOnlyList<ChunkEmbeddingWrite> rows, int dimension, CancellationToken ct)
+    public async Task<IReadOnlyList<RepositoryId>> FindRepositoriesNeedingEmbeddingAsync(string model, CancellationToken ct) =>
+        await db.SourceChunks.IgnoreQueryFilters()
+            .Where(c => c.ValidToVersion == null
+                        && c.EndLine >= c.StartLine
+                        && c.Text.Trim() != ""
+                        && !db.ChunkEmbeddings.IgnoreQueryFilters()
+                            .Any(e => e.ChunkId == c.Id && e.Model == model && e.ContentHash == c.ContentHash))
+            .Select(c => c.RepositoryId)
+            .Distinct()
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<ChunkForEmbedding>> GetChunksForEmbeddingAsync(RepositoryId repo, IReadOnlyList<ChunkId> ids, CancellationToken ct) =>
+        await db.SourceChunks.IgnoreQueryFilters()
+            .Where(c => c.RepositoryId == repo && c.ValidToVersion == null && ids.Contains(c.Id))
+            .Select(c => new ChunkForEmbedding(c.Id, c.WorkspaceId, c.RepositoryId, c.Text, c.ContentHash))
+            .ToListAsync(ct);
+
+    public async Task<int> UpsertEmbeddingsAsync(IReadOnlyList<ChunkEmbeddingWrite> rows, int dimension, string configuredModel, CancellationToken ct)
     {
         if (rows.Count == 0)
         {
-            return;
+            return 0;
         }
 
+        var skipped = 0;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         foreach (var row in rows)
         {
             if (row.Vector.Length != dimension)
             {
                 throw new ArgumentException($"Embedding vector dimension {row.Vector.Length} does not match required dimension {dimension}.");
+            }
+
+            // One row per ChunkId: only the configured model may write, so a stray writer cannot undo an upgrade.
+            // The configured model may replace another model's vector; that is the upgrade path.
+            if (!string.Equals(row.Model, configuredModel, StringComparison.Ordinal))
+            {
+                skipped++;
+                continue;
             }
 
             var literal = ToVectorLiteral(row.Vector);
@@ -165,6 +191,7 @@ internal sealed class KnowledgeIndexStore(AppDbContext db, TimeProvider time) : 
         }
 
         await tx.CommitAsync(ct);
+        return skipped;
     }
 
     private IQueryable<Symbol> VisibleSymbols(RepositoryId repo, long publishedVersion) =>

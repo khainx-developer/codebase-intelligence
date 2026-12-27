@@ -67,13 +67,13 @@ internal sealed class HybridRetriever(
         {
             if (SearchQuery.TryParseOr(question, out var vecQuery, out _))
             {
-                var vectors = await embeddingProvider.EmbedAsync([question], ct);
+                var vector = await embeddingProvider.EmbedQueryAsync(question, ct);
                 var vectorHits = await chunkSearch.SearchVectorAsync(
                     ws,
                     scope,
-                    vectors[0],
+                    vector,
                     embeddingProvider.Model,
-                    RetrievalLimits.MinVectorSimilarity,
+                    embeddingProvider.MinSimilarity,
                     maxResults,
                     ct);
                 lists["vector"] = ToRanked(vectorHits.Select(c => c.SymbolId is { } sid ? KeyForSymbol(sid) : KeyForChunk(c.Id)).ToList());

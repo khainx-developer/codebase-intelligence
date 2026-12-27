@@ -14,7 +14,7 @@ Strategy: vertical slices. The first target is the architecture doc's section 20
 - [x] 0004 Symbol ID scheme (workspace + repo + documentation-comment ID; version-aware via commit)
 - [x] 0005 Embedding provider and dimension ([ADR 0005](decisions/0005-embedding-provider-and-dimension.md))
 - [x] 0006 Whether AI interpretations need human approval before reuse ([ADR 0006](decisions/0006-ai-interpretation-approval.md))
-- [ ] 0033 Embedding model for semantic retrieval: keep hashing, self-hosted 384-dim model, or hosted API ([proposed](decisions/0033-embedding-model-for-semantic-retrieval.md); needs owner decision)
+- [ ] 0033 Embedding model for semantic retrieval: self-hosted bge-small-en-v1.5 (384-dim) via TEI in docker compose, hashing stays the default ([ADR 0033](decisions/0033-embedding-model-for-semantic-retrieval.md)); batched embedding, Worker backfill, degraded search and per-provider similarity floor are built. Still to do by hand: the `MinVectorSimilarity` sweep and the before and after measurement (numbers kept outside the repo)
 
 ## M0 — Solution scaffolding
 
