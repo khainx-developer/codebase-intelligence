@@ -73,35 +73,44 @@ dotnet test --solution CodebaseIntelligence.slnx
 
 `dotnet test` fails, rather than skipping, when Node 22+, the analyzer's `node_modules`, or Docker is unavailable.
 
-### Development (Postgres and TEI in Docker, apps on the host)
+### Two ways to run the release
 
-`scripts/development.sh start` starts only Postgres and TEI (bge-small-en-v1.5) in Docker. Run the API, Worker and web app yourself:
+Both use the same `.env` (copy `.env.example` and set `ADMIN_KEY_HASH`). Postgres and TEI (bge-small-en-v1.5) always run in Docker.
 
-```bash
-export ADMIN_KEY_HASH=<64-character SHA-256 of the admin secret>
-export Embedding__Provider=tei                        # or leave it unset to use hashing
-dotnet run --project src/CodebaseIntelligence.Api
-dotnet run --project src/CodebaseIntelligence.Worker  # in a second terminal
-npm run dev --prefix tools/web                        # in a third terminal, UI on http://localhost:5173
-```
-
-`scripts/development.sh stop` stops Postgres and TEI and keeps their data.
-
-### Release (everything in Docker)
-
-Runs Postgres, TEI (bge-small-en-v1.5), the API, the Worker and the web app from a fresh clone:
+| | `scripts/docker.sh` | `scripts/host.sh` |
+|---|---|---|
+| Where the API, Worker and web app run | Docker containers | This machine |
+| Repositories | Git URLs, or folders mounted in `docker-compose.override.yml` | Git URLs, or Windows folders such as `D:\work\...` |
+| Use it for | Everything runs the same way on any machine | .NET Framework and Windows-only projects |
 
 ```bash
-cp .env.example .env                                 # then set ADMIN_KEY_HASH
-printf '%s' 'your-admin-secret' | sha256sum          # the 64-character hash goes in ADMIN_KEY_HASH
-scripts/release.sh up                                 # builds the images, starts the stack, waits for the API
+# Docker: everything in containers
+scripts/docker.sh up        # builds the images, starts the stack, waits for the API
+scripts/docker.sh down      # stops it and keeps the data
+
+# Host: the apps run here
+dotnet build CodebaseIntelligence.slnx -p:UseArtifactsOutput=true   # once, before the first run
+scripts/host.sh up          # starts Postgres and TEI, then the API, Worker and web app
+scripts/host.sh down        # stops the apps; Postgres and TEI keep running
 ```
 
 - Web app: http://localhost:5173 (sign in with the admin secret). API: http://localhost:5088.
-- `scripts/release.sh down` stops the stack and keeps the data volumes. `status` and `logs` show what is running.
-- The first `up` downloads the TEI model and builds the images, which takes a while.
-- Repositories must be registered by git URL. Folders on the host are not visible inside the containers.
-- The API and Worker always use TEI in this mode. The GPU is not used unless you switch to a CUDA TEI image.
+- Run only one mode at a time. Each script stops the other mode's API, Worker and web app before it starts.
+- `status` and `logs` (in both scripts) show what is running. Host logs are in `data/host/`.
+- For host mode, set `LOCAL_REPO_ROOT` in `.env` (for example `D:\work\projects`). The API can then register repositories from that folder.
+- The first Docker `up` downloads the TEI model and builds the images, which takes a while.
+- The API and Worker always use TEI in both modes. The GPU is not used unless you switch to a CUDA TEI image.
+
+Host mode needs the .NET 10 SDK, Node 22 or later, and `npm ci --prefix tools/typescript-analyzer` run once.
+
+### Development (only Postgres in Docker)
+
+To run the API, Worker and web app yourself from an IDE or with `dotnet run`, start just the database:
+
+```bash
+scripts/development.sh up     # Postgres on localhost:5432, the default in appsettings
+scripts/development.sh down   # stops it and keeps the data
+```
 
 ## Status
 

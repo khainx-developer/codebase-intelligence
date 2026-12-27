@@ -1,0 +1,10 @@
+# Copy this file to docker-compose.override.yml (git-ignored). Docker Compose loads it automatically.
+# It bind-mounts the local repositories you want the release API and Worker to read, read-only, under /repos.
+# Register each repository in the web UI with its container path, for example /repos/my-repo.
+services:
+  api:
+    volumes:
+      - C:/path/to/your/repo:/repos/your-repo:ro
+  worker:
+    volumes:
+      - C:/path/to/your/repo:/repos/your-repo:ro

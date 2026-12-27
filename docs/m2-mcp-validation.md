@@ -6,7 +6,7 @@ Written for: the developer running the platform locally who has an AI coding age
 
 ## Setup
 
-1. Start the stack: `scripts/release.sh up`. Confirm `scripts/release.sh status` shows the API, Worker and web running.
+1. Start the stack: `scripts/docker.sh up`. Confirm `scripts/docker.sh status` shows the API, Worker and web running.
 2. Confirm both repos are indexed at a current commit. A repo ingested before ADR 0032 has no file content until the same commit is ingested again; re-ingest it first, or knowledge and vector answers will be thin.
 3. Use a workspace API key (not the admin secret) that can read both repos. Keep it in the agent's own config only. Do not paste it into this document, into chat logs, or into the repo.
 4. Register the MCP server in the agent with URL `http://localhost:5088/mcp` and the header `Authorization: Bearer <workspace key>`.

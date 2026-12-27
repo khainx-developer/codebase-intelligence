@@ -126,7 +126,7 @@ function RegisterForm({
 
   return (
     <Section title="Register a repository">
-      <p className="hint">Location: an absolute local path, or an http, https or git URL.</p>
+      <p className="hint">Location: an http, https or git URL, or an absolute local path as the API and Worker see it. In the release stack, local repositories are mounted under /repos, for example /repos/my-repo.</p>
       <form onSubmit={register}>
         <Field label="Name">
           <input value={name} onChange={(event) => setName(event.target.value)} />

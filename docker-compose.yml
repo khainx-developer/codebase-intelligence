@@ -15,7 +15,7 @@ services:
       interval: 5s
       retries: 10
 
-  # Local embedding server. Development: scripts/development.sh start, then run the API/Worker
+  # Local embedding server. Development: scripts/development.sh up, then run the API/Worker
   # on the host with Embedding__Provider=tei (the default stays hashing).
   # Release: started by the release profile below, and the API/Worker containers use it by default.
   # On aarch64 hosts use the cpu-arm64-1.10 tag. 64 x 512 tokens needs --max-batch-tokens >= 32768 (server default 16384).
@@ -34,7 +34,7 @@ services:
       retries: 30
       start_period: 30s
 
-  # Release stack: docker compose --profile release up -d --build, or scripts/release.sh up.
+  # Release stack: docker compose --profile release up -d --build, or scripts/docker.sh up.
   # Development keeps running Postgres alone, and the API, Worker and web app run on the host.
   api:
     container_name: codebase-intelligence-api
@@ -48,6 +48,8 @@ services:
     environment:
       Database__ConnectionString: Host=postgres;Port=5432;Database=codebase_intelligence;Username=ci;Password=${POSTGRES_PASSWORD:-ci_dev_password}
       Auth__AdminKeyHash: ${ADMIN_KEY_HASH:-}
+      # Local repositories are bind-mounted under /repos (see docker-compose.override.example.yml).
+      Registration__AllowedLocalRoots__0: /repos
       Embedding__Provider: tei
       Embedding__Tei__BaseUrl: http://tei:80
       Embedding__Tei__Model: BAAI/bge-small-en-v1.5
