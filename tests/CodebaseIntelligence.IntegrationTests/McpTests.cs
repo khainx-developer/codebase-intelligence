@@ -17,6 +17,17 @@ public sealed class McpTests(ApiFactory factory) : IClassFixture<ApiFactory>
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task Server_instructions_tell_agents_to_use_knowledge_tools_before_grep()
+    {
+        var (_, key) = await factory.CreateWorkspaceWithKeyAsync(Ct);
+        await using var client = await McpTestSupport.ConnectAsync(factory, key, Ct);
+        var instructions = client.ServerInstructions;
+        Assert.Contains("Use before Grep or Read", instructions);
+        Assert.Contains("get_knowledge_context", instructions);
+        Assert.Contains("get_issue_context", instructions);
+    }
+
+    [Fact]
     public async Task Tools_list_exposes_all_tools_with_schemas()
     {
         var (_, key) = await factory.CreateWorkspaceWithKeyAsync(Ct);
